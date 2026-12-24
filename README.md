@@ -1,0 +1,46 @@
+# Fork
+
+**Walk both roads before you choose one.**
+
+Fork is an interactive way to think through a decision. Name two options and each becomes a road. As you walk it, your answers change the land around you. It never tells you what to do; it helps you notice what you already think.
+
+![A road splitting in two: one side dull and flat, the other steep and bright](docs/start.png)
+
+## How it works
+
+1. **Walk each road.** Six short questions: what it gives you, what you leave behind, whether you could turn back, and how it feels in 10 days, 10 months and 10 years.
+2. **Watch the land change.** Sunlight is how good it feels, trees are what you gain, rocks are what you leave behind, steep hills are choices that are hard to undo, and fog is what you don't know yet.
+3. **See both roads together,** and go back to clear any fog.
+4. **Flip a coin, once.** What you feel when it lands often says more than the coin does.
+5. **Seal a letter to yourself** and open it in a month, six months or a year to see how it turned out.
+
+![A traveller and a dog on a sunny road, with a question below](docs/walk.png)
+
+## Privacy
+
+There is no server, account, tracking or AI. Everything you write stays in your browser's storage, and the font is served from this repo.
+
+A letter's link holds the whole letter. It is packed, **not encrypted**: anyone with the link can read it, and the opening date is a promise to yourself, not a lock.
+
+## Run it
+
+There is nothing to install or build.
+
+```bash
+npm start   # serves the folder at http://localhost:8080 (uses Python 3)
+npm test    # needs Node 20 or later
+```
+
+| File | What it holds |
+|---|---|
+| `src/model.js` | Questions, answers, letters and dates. No page code, fully tested |
+| `src/scene.js` | Draws the landscape on a canvas |
+| `src/app.js` | Screens, saving and movement |
+
+## Hosting
+
+`.github/workflows/site.yml` tests every push and publishes `main` to GitHub Pages. Turn it on once under **Settings → Pages → Source: GitHub Actions**.
+
+## Licence
+
+Code and art: [MIT](LICENSE). The Overpass font: [SIL Open Font License](fonts/OFL.txt).

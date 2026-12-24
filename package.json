@@ -1,0 +1,12 @@
+{
+  "name": "fork",
+  "version": "0.1.0",
+  "description": "Walk both roads before you choose one.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test"
+  }
+}
