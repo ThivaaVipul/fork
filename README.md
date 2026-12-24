@@ -2,9 +2,11 @@
 
 **Walk both roads before you choose one.**
 
+### [Try it: thivaavipul.github.io/fork](https://thivaavipul.github.io/fork/)
+
 Fork is an interactive way to think through a decision. Write two options on a signpost and each becomes a road. As you walk it, your answers change the land around you. It never tells you what to do; it helps you notice what you already think.
 
-![A road splitting in two: one side dull and flat, the other steep and bright](docs/start.png)
+[![A road splitting in two: one side dull and flat, the other steep and bright](docs/start.png)](https://thivaavipul.github.io/fork/)
 
 ## How it works
 
