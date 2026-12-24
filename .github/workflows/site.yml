@@ -18,7 +18,7 @@ jobs:
           node-version: 22
       - run: npm test
       - name: Collect the site
-        run: mkdir site && cp -r index.html style.css src fonts site/
+        run: mkdir site && cp -r index.html icon.svg style.css src fonts site/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

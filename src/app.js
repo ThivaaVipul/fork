@@ -1,5 +1,5 @@
 import * as M from './model.js';
-import { drawFork, drawWalk, stopX, SIDES } from './scene.js';
+import { drawFork, drawWalk, stopX, SIDES, SUN, touch } from './scene.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -35,21 +35,30 @@ const keep = () => { store.set('fork.draft', S); };
 const names = () => [S.a, S.b];
 const question = o => o.q || `${o.a} or ${o.b}?`;
 
-// ---------------------------------------------------------------- small pictures for the answers
 const MOOD = [['#4a4066', '#8b7690'], ['#6f6592', '#c5a0a5'], ['#8f8cc4', '#f7c9b4'], ['#5a98d6', '#fbd9ab'], ['#2c9ee0', '#ffe3a1']];
-let uid = 0;
-function icon(kind, v) {
-  const [t, l] = MOOD[['days', 'months', 'years'].includes(kind) ? v : 3], id = `s${uid++}`;
-  const sky = `<defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${t}"/><stop offset="1" stop-color="${l}"/></linearGradient></defs><path fill="url(#${id})" d="M0 0h80v56H0z"/>`;
-  const hill = '<path fill="#1c7f7c" d="M0 44q20-6 40-2t40-3v17H0z"/>';
+const FEEL = ['days', 'months', 'years'];
+/** The object you drag along the slider. `v` runs 0..4 and need not be whole. */
+function knob(kind, v) {
+  const k = 0.62 + v * 0.095, at = d => `<g transform="translate(32 ${kind === 'gain' || kind === 'cost' ? 52 : 32}) scale(${k})">${d}</g>`;
   const art = {
-    gain: () => hill + [40, 16, 63, 29, 52].slice(0, v + 1).map((x, i) => { const s = 0.55 + v * 0.13 - i * 0.05; return `<path fill="#125f63" d="M${x - 1.5} 46v-${14 * s}h3v${14 * s}z"/><circle fill="#35b58a" cx="${x}" cy="${46 - 20 * s}" r="${11 * s}"/>`; }).join(''),
-    cost: () => { const w = 5 + v * 7; return `${hill}<path fill="#6d5f80" d="M${40 - w} 47l${w * 0.2}-${w * 0.7} ${w * 0.6}-${w * 0.5} ${w * 0.8} ${w * 0.15} ${w * 0.4} ${w * 1.05}z"/><path fill="#a893b8" d="M${40 - w * 0.2} ${47 - w * 1.2}l${w * 0.8} ${w * 0.15} ${w * 0.4} ${w * 1.05}h-${w * 0.7}z"/>`; },
-    back: () => { const h = v * 10; return `<path fill="#1c7f7c" d="M0 50L80 ${48 - h}V56H0z"/><path stroke="#fff" stroke-width="4" stroke-dasharray="9 6" d="M2 ${50}L80 ${48 - h}"/>`; },
-    fog: () => `${hill}<g fill="#efe9f5" opacity=".88"><ellipse cx="22" cy="37" rx="30" ry="9"/><ellipse cx="60" cy="29" rx="28" ry="8"/><ellipse cx="44" cy="47" rx="38" ry="8"/></g>`,
-  }[kind] ?? (() => `<circle cx="56" cy="${40 - v * 6}" r="8" fill="#fff6cf" opacity="${0.35 + v * 0.16}"/><path fill="${['#3b3153', '#4c3f6d', '#5b4b86', '#3a6a82', '#1c7f7c'][v]}" d="M0 42q20-8 42-2t38-4v20H0z"/>`);
-  return `<svg viewBox="0 0 80 56" aria-hidden="true">${sky}${art()}</svg>`;
+    gain: () => at('<path fill="#2b1a3f" d="M-3-20h6V0h-6z"/><circle cx="-10" cy="-24" r="12" fill="#1c7f7c"/><circle cx="10" cy="-25" r="12" fill="#1c7f7c"/><circle cx="1" cy="-37" r="13" fill="#35b58a"/><circle cx="8" cy="-27" r="10" fill="#35b58a"/>'),
+    cost: () => at('<path fill="#6d5f80" d="M-22 0l4-19 13-12 16 4 11 13 1 14z"/><path fill="#a893b8" d="M-5-31l16 4 11 13 1 14H4L0-15z"/>'),
+    back: () => `<g transform="translate(32 32) rotate(${-v * 9})"><path fill="none" stroke="#2b1a3f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" d="M12 13h-16a10 10 0 010-20h16M4-15l9 8-9 8" transform="scale(-1 1) translate(-3 -2)"/></g>`,
+  }[kind] ?? (() => at(`<circle r="17" fill="${['#8b7690', '#c5a0a5', '#f3b46b', '#ffb81c', '#ffb81c'][Math.round(v)]}"/>${v > 1.5 ? [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path stroke="#ffb81c" stroke-width="5" stroke-linecap="round" d="M0-23v-${2 + (v - 1.5) * 2.4}" transform="rotate(${a})"/>`).join('') : ''}`));
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${art()}</svg>`;
 }
+/** How a road feels over time, drawn as the sun's height across a changing sky. */
+function sunPath(road, name) {
+  const v = [3, 4, 5].map(i => road[i]?.v ?? null), X = [50, 160, 270], y = a => 92 - a * 17, id = `p${name}`;
+  const cols = v.map(a => (a === null ? ['#8d809c', '#cfc5da'] : MOOD[a]));
+  const seg = [0, 1].filter(i => v[i] !== null && v[i + 1] !== null).map(i => `<path d="M${X[i]} ${y(v[i])}C${X[i] + 55} ${y(v[i])} ${X[i] + 55} ${y(v[i + 1])} ${X[i + 1]} ${y(v[i + 1])}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round"/>`).join('');
+  const label = i => (v[i] === null ? 'Fog' : M.STOPS[i + 3].levels[v[i]]);
+  return `<svg class="sunpath" viewBox="0 0 320 128" role="img" aria-label="${[0, 1, 2].map(i => `${M.STOPS[i + 3].sign}: ${label(i)}`).join(', ')}"><defs>${[0, 1].map(k => `<linearGradient id="${id}${k}">${cols.map((c, i) => `<stop offset="${[0.12, 0.5, 0.88][i]}" stop-color="${c[k]}"/>`).join('')}</linearGradient>`).join('')}<linearGradient id="${id}m" x2="0" y2="1"><stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".95" stop-color="#fff"/></linearGradient><mask id="${id}k"><path fill="url(#${id}m)" d="M0 0h320v128H0z"/></mask></defs>
+    <path fill="url(#${id}0)" d="M0 0h320v128H0z"/><path fill="url(#${id}1)" mask="url(#${id}k)" d="M0 0h320v128H0z"/>${seg}
+    ${v.map((a, i) => (a === null ? `<g fill="#fff" opacity=".85"><ellipse cx="${X[i]}" cy="56" rx="38" ry="9"/><ellipse cx="${X[i] - 14}" cy="68" rx="32" ry="8"/><ellipse cx="${X[i] + 16}" cy="46" rx="26" ry="7"/></g>` : `<circle cx="${X[i]}" cy="${y(a)}" r="22" fill="#fff6cf" opacity="${0.1 + a * 0.06}"/><circle cx="${X[i]}" cy="${y(a)}" r="13" fill="#fff6cf" opacity="${0.55 + a * 0.11}"/>`)).join('')}
+    <path fill="#2b1a3f" d="M-2 101q81-9 162-2t162-3v36H-2z"/><g fill="#fff" font-size="14" font-weight="700" text-anchor="middle">${X.map((x, i) => `<text x="${x}" y="119">${M.STOPS[i + 3].sign}</text>`).join('')}</g></svg>`;
+}
+const envelope = (side, cls) => `<div class="env ${cls}" style="--c:${colour(side)}" aria-hidden="true"><i class="inside"></i><i class="sheet"></i><i class="front"></i><i class="flap"></i><i class="seal"></i></div>`;
 
 // ---------------------------------------------------------------- screens
 const EXAMPLES = [
@@ -57,105 +66,104 @@ const EXAMPLES = [
   ['Where should I live?', 'Stay close to home', 'Move abroad'],
   ['What comes after school?', 'Go to university', 'Start working'],
 ];
-const colour = i => ['var(--coral)', 'var(--teal)'][i];
+const colour = i => ['var(--coral)', 'var(--marigold)'][i];
 
+const board = (name, r, tag = 'h2') => `<${tag} class="board ${r ? 'right' : 'left'}" style="--c:${colour(r)}"><span>${esc(name)}</span></${tag}>`;
 const roadColumns = (o, clear) => `<div class="roads">${[o.a, o.b].map((n, r) => {
-  const road = o.roads[r], cell = i => {
-    const st = M.STOPS[i], a = road[i];
-    const level = a && a.v !== null ? st.levels[a.v] : null, note = a?.note ? esc(a.note) : '';
-    const body = i < 2 ? (level ? `${note || 'Not written down'} <i>(${i ? 'weighs' : 'matters'} ${level.toLowerCase()})</i>` : note) : [level, note].filter(Boolean).join('. ');
-    const fog = !level && clear ? `<button class="plain clear" data-act="clear" data-r="${r}" data-i="${i}">Clear this fog</button>` : !level ? '<i>In fog</i>' : '';
+  const road = o.roads[r];
+  const facts = M.STOPS.map((st, i) => {
+    const a = road[i], level = a && a.v !== null ? st.levels[a.v] : null, note = a?.note ? esc(a.note) : '';
+    if (i > 2 && level && !note) return ''; // the sun's path already shows it
+    const body = i < 2 && level ? `${note || 'You didn’t write it down.'}<br><i>${i ? 'Weighs' : 'Matters'} ${level.toLowerCase()}.</i>` : [i > 2 && note ? '' : level, note].filter(Boolean).join('. ');
+    const fog = level ? '' : clear ? `<button class="plain clear" data-act="clear" data-r="${r}" data-i="${i}">Clear this fog</button>` : '<i>In fog</i>';
     return `<div class="fact"><b>${st.row}</b>${body}${body && fog ? '<br>' : ''}${fog}</div>`;
-  };
-  return `<div style="--c:${colour(r)}"><h2>${esc(n)}</h2><p class="say">${M.describe(road)}</p>
-    <div class="weather">${[3, 4, 5].map(i => { const v = road[i]?.v, m = v == null ? ['#ddd5e6', '#efe9f5'] : MOOD[v]; return `<div style="background:linear-gradient(${m[0]},${m[1]});color:${v === 0 ? '#fff' : '#2b1a3f'}">${v == null ? 'Fog' : M.STOPS[i].levels[v]}<br>${M.STOPS[i].sign}</div>`; }).join('')}</div>
-    ${[0, 1, 2, 3, 4, 5].map(cell).join('')}</div>`;
+  }).join('');
+  return `<section>${board(n, r)}<p class="say">${M.describe(road)}</p>${sunPath(road, r)}${facts}</section>`;
 }).join('')}</div>`;
 
+const fogCount = () => S.roads.reduce((n, r) => n + M.fogStops(r).length, 0);
 const PAGES = {
-  home: () => `<div class="hero"><form class="sign home" id="start" novalidate>
-      <h1 tabindex="-1">Walk both roads before you choose one</h1>
-      <p class="sub">Name your two options. Your answers become the land you walk through.</p>
-      <div class="two">
-        <label class="a">One road<input type="text" id="a" maxlength="60" autocomplete="off" value="${esc(S.a)}" placeholder="Stay here"></label>
-        <label class="b">The other road<input type="text" id="b" maxlength="60" autocomplete="off" value="${esc(S.b)}" placeholder="Move abroad"></label>
+  home: () => `<form class="page" id="start" novalidate>
+      <div class="post">
+        <label class="board left" style="--c:var(--coral)"><span class="vh">One road</span><input type="text" id="a" maxlength="60" autocomplete="off" enterkeyhint="next" value="${esc(S.a)}" placeholder="Stay here"></label>
+        <label class="board right" style="--c:var(--marigold)"><span class="vh">The other road</span><input type="text" id="b" maxlength="60" autocomplete="off" enterkeyhint="go" value="${esc(S.b)}" placeholder="Move abroad"></label>
       </div>
+      <div class="ground mid"><h1 tabindex="-1">Walk both roads before you choose one</h1>
+      <p>Write your two options on the signs. Your answers become the land you walk through.</p>
       <p class="error" id="err" role="alert"></p>
-      <div class="row end"><button class="go">Start walking</button>
-        <div class="chips" style="margin:0"><span class="small">Or try</span>${EXAMPLES.map((e, i) => `<button type="button" class="plain small" data-act="example" data-i="${i}">${['a new job', 'moving away', 'after school'][i]}</button>`).join('')}</div></div>
-    </form></div>
-    ${letters.length ? `<section class="band letters"><h2>Your letters</h2><ul>${letters.map(l => { const open = M.canOpen(l, today()); return `<li><button class="envelope" style="--c:${colour(l.chose ?? 0)}" data-act="letter" data-id="${esc(l.id)}"><b>${esc(question(l))}</b><span class="small">${open ? 'Ready to open' : `Sealed until ${niceDate(l.openAt)}`}</span></button></li>`; }).join('')}</ul></section>` : ''}
-    <section class="band how"><h2>How to read the land</h2><ul>
-      <li>${icon('years', 4)}<h3>Sunlight</h3><p>How good that part of the road feels to you.</p></li>
-      <li>${icon('gain', 4)}<h3>Trees</h3><p>What the road gives you. More trees, more to gain.</p></li>
-      <li>${icon('cost', 3)}<h3>Rocks</h3><p>What you leave behind, and how heavy it is.</p></li>
-      <li>${icon('back', 4)}<h3>Steep hills</h3><p>How hard it would be to turn back.</p></li>
-      <li>${icon('fog', 0)}<h3>Fog</h3><p>What you don’t know yet. You can come back and clear it.</p></li>
-    </ul><footer>Fork never tells you what to do. What you write is saved only in this browser.</footer></section>`,
+      <div class="row"><button class="go"><span>Start walking</span></button></div>
+      <p class="tries">Or try ${EXAMPLES.map((e, i) => `<button type="button" class="plain" data-act="example" data-i="${i}">${['a new job', 'moving away', 'after school'][i]}</button>`).join(' ')}</p>
+      <p class="small">Fork never tells you what to do, and what you write stays in this browser.</p>
+      ${letters.length ? `<section class="letters"><h2>Your letters</h2><ul>${letters.map(l => `<li><button class="letter" data-act="letter" data-id="${esc(l.id)}">${envelope(l.chose ?? 0, 'closed')}<b>${esc(question(l))}</b><span>${M.canOpen(l, today()) ? 'Ready to open' : `Sealed until ${niceDate(l.openAt)}`}</span></button></li>`).join('')}</ul></section>` : ''}
+      </div></form>`,
 
   walk: () => {
-    const st = M.STOPS[S.i], a = S.roads[S.r][S.i];
-    return `<form class="sign" id="stop"><h1 tabindex="-1">${st.ask}</h1>
-      <fieldset><legend>${st.scale}</legend><div class="scale">${st.levels.map((l, v) => `<label>${icon(st.id, v)}<input type="radio" name="v" id="v${v}" value="${v}" ${a?.v === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
-      <label class="unsure"><input type="radio" name="v" id="vx" value="x" ${a?.v === null ? 'checked' : ''}>I don’t know yet</label></fieldset>
-      <label style="display:block;margin-top:12px">In a few words, if you like<input type="text" id="note" maxlength="200" autocomplete="off" value="${esc(a?.note ?? '')}" placeholder="${st.hint}"></label>
-      <div class="row end"><button class="go" id="next" ${a ? '' : 'disabled'}>${S.fix ? 'Back to both roads' : S.i === 5 ? 'Reach the end' : 'Keep walking'}</button>${S.fix ? '' : '<button type="button" class="plain" data-act="back">Go back a step</button>'}</div></form>`;
+    const st = M.STOPS[S.i], a = S.roads[S.r][S.i], v = a?.v ?? null;
+    return `<form class="page" id="stop"><div class="ground"><h1 tabindex="-1">${st.ask}</h1>
+      <p id="landhint">${st.land}</p>
+      <div class="ask"><span id="scale">${st.scale}</span> <output id="level" for="dial"></output></div>
+      <div class="dial" id="dialbox"><div class="lane"></div><div class="knob"></div><input type="range" id="dial" min="0" max="100" step="1" value="${v === null ? 50 : v * 25}" aria-labelledby="scale" aria-describedby="landhint"></div>
+      <div class="ticks">${st.levels.map((l, k) => `<button type="button" tabindex="-1" data-act="tick" data-v="${k}">${l}</button>`).join('')}</div>
+      <div class="extra"><button type="button" class="unsure" id="fog" data-act="fog" aria-pressed="false">I don’t know yet</button>
+      <label class="note"><span class="vh">In a few words, if you like</span><input type="text" id="note" maxlength="200" autocomplete="off" value="${esc(a?.note ?? '')}" placeholder="${st.hint}"></label></div>
+      <div class="row"><button class="go" id="next" ${a ? '' : 'disabled'}><span>${S.fix ? 'Back to both roads' : S.i === 5 ? 'Reach the end' : 'Keep walking'}</span></button>${S.fix ? '' : '<button type="button" class="plain" data-act="back">Go back a step</button>'}</div></div></form>`;
   },
 
-  between: () => `<section class="sign"><h1 tabindex="-1">You’re back where the road splits</h1>
-      <p class="sub">You’ve walked “${esc(S.a)}”. ${M.describe(S.roads[0])} Now walk the other road as if you had already chosen it.</p>
-      <div class="row end"><button class="go" data-act="second">Walk “${esc(S.b)}”</button><button class="plain" data-act="back">Go back a step</button></div></section>`,
+  between: () => `<div class="page"><div class="ground mid"><h1 tabindex="-1">You’re back where the road splits</h1>
+      <p>You’ve walked “${esc(S.a)}”. ${M.describe(S.roads[0])}</p><p>Now walk the other road as if you had already chosen it.</p>
+      <div class="row"><button class="go" data-act="second"><span>Walk “${esc(S.b)}”</span></button><button class="plain" data-act="back">Go back a step</button></div></div></div>`,
 
   roads: () => {
-    const fog = S.roads.reduce((n, r) => n + M.fogStops(r).length, 0);
-    return `<section class="sign wide"><h1 tabindex="-1">Here are both your roads</h1>
-      <p class="sub">${fog ? `${fog === 1 ? 'One part is' : `${fog} parts are`} still in fog. ${fog === 1 ? 'That’s the thing' : 'Those are the things'} worth finding out.` : 'There’s no fog left. You can see both roads clearly.'}</p>
+    const fog = fogCount();
+    return `<div class="page"><div class="ground long"><h1 tabindex="-1">Here are both your roads</h1>
+      <p class="lead">${fog ? `${fog === 1 ? 'One part is' : `${fog} parts are`} still in fog. ${fog === 1 ? 'That’s the thing' : 'Those are the things'} worth finding out.` : 'There’s no fog left. You can see both roads clearly.'}</p>
       ${roadColumns(S, true)}
-      <div class="row"><button class="go" data-act="coin">Test it with a coin</button><button class="plain" data-act="choose">Skip the coin</button><button class="plain" data-act="rewalk">Walk them again</button></div></section>`;
+      <div class="row"><button class="go" data-act="coin"><span>Test it with a coin</span></button><button class="plain" data-act="choose">Skip the coin</button><button class="plain" data-act="rewalk">Walk them again</button></div></div></div>`;
   },
 
   coin: () => {
-    if (S.coin === null) return `<section class="sign"><div class="toss">${coinArt()}<div><h1 tabindex="-1">Let the coin choose for a second</h1>
-      <p class="sub">You don’t have to obey it. Just notice what you feel the moment it lands. You get one flip.</p></div></div>
-      <div class="row end"><button class="go" data-act="flip">Flip the coin</button><button class="plain" data-act="toroads">Back to both roads</button></div></section>`;
-    return `<section class="sign"><div class="toss">${coinArt()}<div><h1 tabindex="-1">The coin says “${esc(names()[S.coin])}”</h1>
-      <p class="sub">${S.felt ? esc(M.reading(S.felt, S.coin, names(), S.roads.reduce((n, r) => n + M.fogStops(r).length, 0))) : 'What did you feel first?'}</p></div></div>
-      ${S.felt ? '<div class="row end"><button class="go" data-act="choose">Choose my road</button><button class="plain" data-act="toroads">Back to both roads</button></div>'
-        : `<div class="picks">${[['relief', 'Relieved'], ['sink', 'My heart sank'], ['none', 'Nothing much']].map(([k, t]) => `<button class="pick" data-act="felt" data-k="${k}">${t}</button>`).join('')}</div>`}</section>`;
+    const before = S.coin === null;
+    return `<div class="page">${before ? `<button class="pocket" data-act="flip" id="toss" aria-label="Flip the coin">${coinArt()}</button>` : `<div class="pocket">${coinArt()}</div>`}<div class="ground mid">${before ? `<h1 tabindex="-1">Let the coin choose for a second</h1>
+      <p>You don’t have to obey it. Just notice what you feel the moment it lands. You get one flip.</p>
+      <div class="row"><button class="go" data-act="flip"><span>Flip the coin</span></button><button class="plain" data-act="toroads">Back to both roads</button></div>`
+      : `<h1 tabindex="-1">The coin says “${esc(names()[S.coin])}”</h1>
+      <p class="lead">${S.felt ? esc(M.reading(S.felt, S.coin, names(), fogCount())) : 'What did you feel first?'}</p>
+      ${S.felt ? '<div class="row"><button class="go" data-act="choose"><span>Choose my road</span></button><button class="plain" data-act="toroads">Back to both roads</button></div>'
+        : `<div class="picks">${[['relief', 'Relieved'], ['sink', 'My heart sank'], ['none', 'Nothing much']].map(([k, t]) => `<button class="pick" data-act="felt" data-k="${k}">${t}</button>`).join('')}</div>`}`}</div></div>`;
   },
 
-  choose: () => `<form class="sign" id="seal"><h1 tabindex="-1">Which road are you taking?</h1>
-      <div class="picks">${names().map((n, i) => `<button type="button" class="pick" style="--c:${colour(i)}" aria-pressed="${S.chose === i}" data-act="pick" data-i="${i}">${esc(n)}</button>`).join('')}</div>
-      <label style="display:block;margin-top:16px">A letter to the you who has walked it<textarea id="text" maxlength="4000" placeholder="I chose this because… I’m worried about… I hope that by now…">${esc(S.text)}</textarea></label>
-      <fieldset><legend>Open it in</legend><div class="when">${[[1, '1 month'], [6, '6 months'], [12, '1 year']].map(([m, t]) => `<button type="button" class="pick" aria-pressed="${S.months === m}" data-act="months" data-m="${m}">${t}</button>`).join('')}</div></fieldset>
+  choose: () => `<form class="page" id="seal"><div class="ground mid"><h1 tabindex="-1">Which road are you taking?</h1>
+      <div class="choice">${names().map((n, i) => `<button type="button" class="board ${i ? 'right' : 'left'}" style="--c:${colour(i)}" aria-pressed="${S.chose === i}" data-act="pick" data-i="${i}"><span>${esc(n)}</span></button>`).join('')}</div>
+      <label class="paperbox">A letter to the you who has walked it<textarea id="text" maxlength="4000" placeholder="I chose this because… I’m worried about… I hope that by now…">${esc(S.text)}</textarea></label>
+      <fieldset class="when"><legend>Open it in</legend>${[[1, '1 month'], [6, '6 months'], [12, '1 year']].map(([m, t]) => `<button type="button" class="pick" aria-pressed="${S.months === m}" data-act="months" data-m="${m}">${t}</button>`).join('')}</fieldset>
       <p class="error" id="err" role="alert"></p>
-      <div class="row end"><button class="go">Seal the letter</button><button type="button" class="plain" data-act="toroads">Not ready yet</button></div></form>`,
+      <div class="row"><button class="go"><span>Seal the letter</span></button><button type="button" class="plain" data-act="toroads">Not ready yet</button></div></div></form>`,
 
   letter: () => {
-    const l = letters.find(x => x.id === S.id);
-    if (!M.canOpen(l, today())) return `<section class="sign"><h1 tabindex="-1">Your letter is sealed until ${niceDate(l.openAt)}</h1>
-      <p class="sub">${l.chose === null ? '' : `You took “${esc([l.a, l.b][l.chose])}”. `}Your letter is stored in this browser, and some browsers clear old data. ${framed ? 'Copy its text and keep it somewhere safe.' : 'Keep its link somewhere safe, and it will open on any device.'}</p>
-      <div class="row">${framed ? '<button class="go" data-act="copytext">Copy the letter</button>' : '<button class="go" data-act="copylink">Copy the letter’s link</button><button class="plain" data-act="calendar">Add a calendar reminder</button>'}<button class="plain" data-act="gohome">Done</button></div>
-      <p class="small" id="said" role="status" style="margin-top:8px"></p>${removeRow()}</section>`;
+    const l = letters.find(x => x.id === S.id), took = l.chose === null ? '' : `You took “${esc([l.a, l.b][l.chose])}”. `;
+    if (!M.canOpen(l, today())) return `<div class="page">${envelope(l.chose ?? 0, justSealed ? 'big sealing' : 'big closed')}<div class="ground mid"><h1 tabindex="-1">Your letter is sealed until ${niceDate(l.openAt)}</h1>
+      <p class="lead">${took}Your letter is stored in this browser, and some browsers clear old data. ${framed ? 'Copy its text and keep it somewhere safe.' : 'Keep its link somewhere safe, and it will open on any device.'}</p>
+      <div class="row">${framed ? '<button class="go" data-act="copytext"><span>Copy the letter</span></button>' : '<button class="go" data-act="copylink"><span>Copy the letter’s link</span></button><button class="plain" data-act="calendar">Add a calendar reminder</button>'}<button class="plain" data-act="gohome">Done</button></div>
+      <p class="small" id="said" role="status"></p>${removeRow()}</div></div>`;
     const o = l.outcome;
-    return `<section class="sign wide"><h1 tabindex="-1">A letter from ${niceDate(l.sealedAt)}</h1>
-      <p class="sub">${esc(question(l))}${l.chose === null ? '' : ` You took “${esc([l.a, l.b][l.chose])}”.`}</p>
+    return `<div class="page"><div class="ground long"><h1 tabindex="-1">A letter from ${niceDate(l.sealedAt)}</h1>
+      <p class="lead">${esc(question(l))} ${took}</p>
       <p class="paper">${l.text ? esc(l.text) : 'You didn’t write anything, but these are the roads you saw that day.'}</p>
-      <h2 style="margin-top:28px">How did it turn out?</h2>
+      <h2>How did it turn out?</h2>
       <div class="picks">${[['better', 'Better than I expected'], ['same', 'About as I expected'], ['worse', 'Harder than I expected']].map(([k, t]) => `<button class="pick" aria-pressed="${o === k}" data-act="outcome" data-k="${k}">${t}</button>`).join('')}</div>
-      ${o ? `<p class="sub">${{ better: 'Remember this next time a road looks darker than it is.', same: 'You knew yourself well. You can trust that next time.', worse: 'You chose with what you could see that day. That’s all anyone can do.' }[o]}</p>` : ''}
-      ${roadColumns(l, false)}<div class="row"><button class="go" data-act="gohome">Done</button></div>${removeRow()}</section>`;
+      ${o ? `<p class="lead">${{ better: 'Remember this next time a road looks darker than it is.', same: 'You knew yourself well. You can trust that next time.', worse: 'You chose with what you could see that day. That’s all anyone can do.' }[o]}</p>` : ''}
+      ${roadColumns(l, false)}<div class="row"><button class="go" data-act="gohome"><span>Done</span></button></div>${removeRow()}</div></div>`;
   },
 };
 let removing = false;
-const removeRow = () => `<div class="row" style="margin-top:6px">${removing ? '<span>Delete this letter for good?</span><button class="plain" data-act="remove">Yes, delete it</button><button class="plain" data-act="keepit">Keep it</button>' : '<button class="plain small" data-act="askremove">Delete this letter</button>'}</div>`;
+const removeRow = () => `<div class="row bin">${removing ? '<span>Delete this letter for good?</span><button class="plain" data-act="remove">Yes, delete it</button><button class="plain" data-act="keepit">Keep it</button>' : '<button class="plain small" data-act="askremove">Delete this letter</button>'}</div>`;
 const coinArt = () => {
-  const face = i => `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#d18f16"/><circle cx="50" cy="48" r="47" fill="#ffc93c"/><circle cx="50" cy="48" r="39" fill="${SIDES[i]}"/><g fill="none" stroke-linecap="round" stroke-width="9"><path stroke="#fff" opacity=".4" d="M50 74V56Q50 44 ${i ? 32 : 68} 32"/><path stroke="#fff" d="M50 74V56Q50 44 ${i ? 68 : 32} 32"/></g></svg>`;
-  return `<div class="pocket"><div class="coin" id="coin">${S.coin ? face(1) + face(0) : face(0) + face(1)}</div></div>`;
+  const face = i => `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="51" r="48" fill="#c98a0c"/><circle cx="50" cy="48" r="47" fill="#ffd35c"/><circle cx="50" cy="48" r="39" fill="#2b1a3f"/><path d="M50 74V28" stroke="#ffd35c" stroke-width="5" stroke-linecap="round"/><path transform="${i ? '' : 'translate(100) scale(-1 1)'}" fill="${SIDES[i]}" d="M33 36h34l11 10-11 10H33z"/></svg>`;
+  return `<span class="coin" id="coin">${S.coin ? face(1) + face(0) : face(0) + face(1)}</span>`;
 };
-const helpPage = () => `<section class="sign"><h1 tabindex="-1">This isn’t one for a coin</h1>
-  <p class="sub">If you’re thinking about ending your life or hurting yourself, please talk to a person now. In Sri Lanka, call 1926, the National Mental Health Helpline. Anywhere else, <a href="https://findahelpline.com">findahelpline.com</a> lists free lines by country. If you’re in danger right now, call your emergency number.</p>
-  <div class="row"><button class="go" data-act="gohome">Back to the start</button></div></section>`;
+const helpPage = () => `<div class="page"><div class="ground mid"><h1 tabindex="-1">This isn’t one for a coin</h1>
+  <p class="lead">If you’re thinking about ending your life or hurting yourself, please talk to a person now. In Sri Lanka, call 1926, the National Mental Health Helpline. Anywhere else, <a href="https://findahelpline.com">findahelpline.com</a> lists free lines by country. If you’re in danger right now, call your emergency number.</p>
+  <div class="row"><button class="go" data-act="gohome"><span>Back to the start</span></button></div></div></div>`;
 
 // ---------------------------------------------------------------- the picture behind it all
 const DEMO = [
@@ -164,14 +172,18 @@ const DEMO = [
 ];
 const flat = p => [p.bloom, p.stones, p.steep, ...p.light, ...p.fog];
 const shaped = a => ({ bloom: a[0], stones: a[1], steep: a[2], light: a.slice(3, 6), fog: a.slice(6) });
-const now = { shapes: null, x: 0, light: 0.5, floor: 0 };
-let dpr = 1, W = 0, H = 0, clock = 0, last = 0, stale = true, fontReady = false;
+const now = { shapes: null, x: 0, light: 0.5, floor: 0, split: 0.5, grow: 0, face: 1, grab: 0, hop: 0, hopV: 0, swing: [0, 0], swingV: [0, 0] };
+let skip = false, dpr = 1, W = 0, H = 0, last = 0, stale = true, lean = null, live = null, justSealed = false;
+const mouse = { x: 0, y: 0, on: 0, seen: false };
 
 const isWalk = () => S.screen === 'walk';
 function targets() {
   if (S.screen === 'home') return DEMO.map(M.shapeOf);
   if (S.screen === 'letter') return letters.find(l => l.id === S.id).roads.map(M.shapeOf);
-  return S.roads.map(M.shapeOf);
+  return S.roads.map((road, r) => {
+    if (live === null || r !== S.r || !isWalk()) return M.shapeOf(road);
+    const copy = [...road]; copy[S.i] = { v: live, note: '' }; return M.shapeOf(copy); // follow the finger, not just the five answers
+  });
 }
 const signNames = () => {
   if (S.screen === 'letter') { const l = letters.find(x => x.id === S.id); return [l.a, l.b]; }
@@ -188,39 +200,77 @@ function measure() {
   if (canvas.width !== W * dpr || canvas.height !== H * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; }
   stale = true;
 }
-const floorAim = () => { const s = view.querySelector('.sign'); return Math.max(190, Math.min(H, (s ? s.offsetTop : H * 0.6) + (isWalk() ? 0 : 6))); };
+const floorAim = () => Math.max(150, Math.min(H, view.querySelector('.ground')?.offsetTop ?? H * 0.6));
+/** Which road the picture leans towards: the one being named, chosen or pointed at. */
+function leanAim() {
+  if (S.screen === 'choose') return S.chose === null ? 0.5 : S.chose ? 0.2 : 0.8;
+  if (S.screen === 'coin' && S.coin !== null) return S.coin ? 0.32 : 0.68;
+  if (S.screen === 'letter') { const c = current()?.chose; return c === null || c === undefined ? 0.5 : c ? 0.34 : 0.66; }
+  if (S.screen === 'between') return 0.36;
+  if (lean !== null) return lean ? 0.36 : 0.64;
+  return mouse.on && mouse.seen && mouse.y < now.floor ? 0.5 - Math.max(-0.1, Math.min(0.1, (mouse.x / W - 0.5) * 0.3)) : 0.5;
+}
 const near = (a, b, dt, rate) => { const n = a + (b - a) * (1 - Math.exp(-dt * rate)); return Math.abs(n - b) < 0.0015 ? b : n; };
 
+const spring = (x, v, to, dt, k, c) => { v += ((to - x) * k - v * c) * dt; return [x + v * dt, v]; };
 function frame(t) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.12, (t - last) / 1000 || 0); last = t;
-  if (!W) return;
-  const quick = calm.matches; clock += quick ? 0 : dt;
-  const goal = targets().map(flat);
+  const dt = Math.min(0.12, (t - last) / 1000 || 0), quick = calm.matches;
+  if (!W || scrollY > H) { last = t; return; }
+  last = t;
+  const goal = targets().map(flat), rate = live !== null ? 12 : 3.6;
   now.shapes ??= goal;
-  let moving = false;
-  now.shapes = now.shapes.map((p, r) => p.map((v, k) => { const n = quick ? goal[r][k] : near(v, goal[r][k], dt, 3.2); if (n !== v) moving = true; return n; }));
-  const f = floorAim(), nf = quick || !now.floor ? f : near(now.floor, f, dt, 7); if (nf !== now.floor) { now.floor = nf; moving = true; }
+  let moving = stale;
+  const ease = (k, to, r) => { const n = quick ? to : near(now[k], to, dt, r); if (n !== now[k]) { now[k] = n; moving = true; } };
+  now.shapes = now.shapes.map((p, r) => p.map((v, k) => { const n = quick ? goal[r][k] : near(v, goal[r][k], dt, rate); if (n !== v) moving = true; return n; }));
+  if (!now.floor) now.floor = floorAim();
+  ease('floor', floorAim(), 7); ease('split', leanAim(), 5); ease('grow', 1, 1.7);
+  const feel = isWalk() && FEEL.includes(M.STOPS[S.i].id), atStop = Math.abs(now.x - stopX(S.i)) < 60;
+  ease('grab', feel && atStop && !help ? 1 : 0, 5);
+  if (!quick) {
+    touch.time += dt; touch.gust *= Math.exp(-dt * 2.2);
+    for (const k of ['x', 'y']) touch[k] = near(touch[k], mouse[k], dt, 14);
+    touch.on = near(touch.on, mouse.on, dt, 6);
+    if (now.hop > 0 || now.hopV > 0) { now.hopV -= 9 * dt; now.hop = Math.max(0, now.hop + now.hopV * dt); if (!now.hop) now.hopV = 0; }
+    now.swing.forEach((x, i) => { [now.swing[i], now.swingV[i]] = spring(x, now.swingV[i], 0, Math.min(dt, 0.03), 130, 5); });
+  }
   let step = 0;
   if (isWalk()) {
-    const to = stopX(S.i), gap = to - now.x;
+    const gap = stopX(S.i) - now.x;
     step = quick ? gap : Math.sign(gap) * Math.min(Math.abs(gap), dt * Math.min(330, 70 + Math.abs(gap) * 2.4));
     now.x += step;
   }
-  if (scrollY > H || (!isWalk() && !moving && !stale) || (isWalk() && quick && !moving && !stale && !step)) return;
+  // Two whole worlds are costly to paint, so when only the clouds drift, every other frame is enough.
+  if (!isWalk() && !moving && !now.hop && Math.abs(touch.gust) < 0.01 && Math.abs(now.swingV[0]) + Math.abs(now.swingV[1]) < 0.01 && (skip = !skip)) return;
+  if (quick && !moving && !step) return; // nothing drifts for people who asked for less motion
   stale = false;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  if (isWalk()) {
+  let at;
+  if (isWalk() && !help) {
     const p = shaped(now.shapes[S.r]); now.light = lightHere(p);
-    drawWalk(g, W, H, now.floor, p, { x: now.x, light: now.light, time: clock, moving: Math.abs(step) > 0.4 && !quick, color: SIDES[S.r], signs: M.STOPS.map(s => s.sign) });
-  } else drawFork(g, W, H, now.floor, now.shapes.map(shaped), signNames(), dpr);
+    at = drawWalk(g, W, H, now.floor, p, { x: now.x, light: now.light, time: touch.time, moving: Math.abs(step) > 0.4 && !quick, color: SIDES[S.r], signs: M.STOPS.map(s => s.sign), grab: now.grab, hop: now.hop });
+  } else {
+    const aim = leanAim(); if (Math.abs(aim - 0.5) > 0.02) now.face = aim < 0.5 ? 1 : -1;
+    at = drawFork(g, W, H, now.floor, now.shapes.map(shaped), S.screen === 'home' || help || view.querySelector('.big') ? null : signNames(), { stand: middle(), dpr, split: now.split, grow: now.grow, face: now.face, hop: now.hop, swing: now.swing });
+  }
+  place(pet, at.dog, 56 * Math.max(0.8, at.dog.s)); 
+  sunGrip.hidden = !(at.sun && feel && atStop); if (at.sun) place(sunGrip, at.sun, at.sun.r * 3.4);
 }
+/** Half the width of what stands at the split, when there is no room to stand beside it. */
+const middle = () => { const m = view.querySelector('.pocket, .big') ?? (W >= 700 ? view.querySelector('.post') : null); return m ? m.offsetWidth / 2 : 0; };
+const pet = $('#pet'), sunGrip = $('#sun');
+const place = (el, p, size) => { el.style.cssText = `width:${size}px;height:${size}px;transform:translate(${Math.round(p.x - size / 2)}px,${Math.round(p.y - size / 2)}px)`; };
 
 // ---------------------------------------------------------------- moving between screens
-let help = false;
-function render({ focus = true, top: toTop = true } = {}) {
-  view.innerHTML = help ? helpPage() : PAGES[S.screen]();
-  $('#where').textContent = isWalk() && !help ? names()[S.r] : '';
+let help = false, flipping = false;
+function render({ focus = true, top: toTop = true, dir = 0 } = {}) {
+  live = null; lean = null;
+  view.innerHTML = help ? helpPage() : PAGES[S.screen](); justSealed = false;
+  if (dir) { view.style.setProperty('--from', `${dir * 40}px`); view.querySelector('.ground').classList.add('arrive'); }
+  if (isWalk() && !help) showDial();
+  const where = isWalk() && !help; $('#where').hidden = !where;
+  if (where) { $('#where').className = `board ${S.r ? 'right' : 'left'}`; $('#where').style.setProperty('--c', colour(S.r)); $('#where').innerHTML = `<span>${esc(names()[S.r])}</span>`; }
+  document.body.dataset.screen = help ? 'help' : S.screen;
   document.title = isWalk() ? `${names()[S.r]} · Fork` : 'Fork';
   const [a, b] = signNames();
   canvas.setAttribute('aria-label', isWalk() ? `A traveller and a dog walking the road “${names()[S.r]}”` : `A road that splits in two: “${a}” to the left and “${b}” to the right`);
@@ -229,15 +279,39 @@ function render({ focus = true, top: toTop = true } = {}) {
   stale = true; keep();
 }
 function go(screen, change = {}) {
-  const wasWalk = isWalk(), r = S.r;
+  const wasWalk = isWalk(), r = S.r, i = S.i, was = S.screen;
   Object.assign(S, change, { screen }); help = removing = false;
   if (isWalk() && (!wasWalk || r !== S.r)) now.x = stopX(S.i) - (S.fix ? 260 : 380);
-  render();
+  const order = SCREENS.indexOf(screen) - SCREENS.indexOf(was);
+  render({ dir: screen === was && !isWalk() ? 0 : (order || S.i - i || 1) > 0 ? 1 : -1 });
 }
+
+// ---------------------------------------------------------------- the slider and the sun, which are one control
+const answer = () => S.roads[S.r][S.i];
+function showDial(value) {
+  const st = M.STOPS[S.i], a = answer(), v = value ?? (a?.v ?? 2), box = $('#dialbox'), dial = $('#dial'), fog = a?.v === null, blank = !a && value === undefined;
+  if (!box) return;
+  box.style.setProperty('--p', v / 4); box.style.setProperty('--tilt', st.id === 'back' && !blank && !fog ? `${-v * 0.9}deg` : '0deg');
+  box.className = `dial ${blank ? 'blank' : ''} ${fog && value === undefined ? 'fogged' : ''}`;
+  $('.knob').innerHTML = knob(st.id, v);
+  const word = blank ? '' : fog && value === undefined ? 'Fog' : st.levels[Math.round(v)], out = $('#level');
+  if (out.textContent !== word) { out.textContent = word; if (word && !calm.matches) out.animate([{ transform: 'translateY(.25em) scale(.9)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3,1.9,.5,1)' }); }
+  if (value === undefined) dial.value = v * 25;
+  dial.setAttribute('aria-valuetext', word || 'Not answered yet');
+  view.querySelectorAll('.ticks button').forEach((b, k) => b.classList.toggle('on', !blank && word === st.levels[k]));
+  $('#fog').setAttribute('aria-pressed', fog && value === undefined); $('#next').disabled = blank && !a;
+}
+function setAnswer(v) {
+  live = null; S.roads[S.r][S.i] = { v, note: $('#note').value.trim() }; showDial(); keep();
+}
+const drag = v => { live = Math.max(0, Math.min(4, v)); showDial(live); };
+const settle = () => { if (live !== null) setAnswer(Math.round(live)); };
 const saveNote = () => { const a = S.roads[S.r][S.i], n = $('#note'); if (a && n) a.note = n.value.trim(); };
 
 const ACTS = {
-  example: d => { const [q, a, b] = EXAMPLES[d.i]; Object.assign(S, { q, a, b }); $('#a').value = a; $('#b').value = b; $('#err').textContent = ''; stale = true; keep(); },
+  tick: d => setAnswer(+d.v),
+  fog: () => (answer()?.v === null ? (S.roads[S.r][S.i] = undefined, showDial(), keep()) : setAnswer(null)),
+  example: d => { const [q, a, b] = EXAMPLES[d.i]; Object.assign(S, { q, a, b }); $('#a').value = a; $('#b').value = b; $('#err').textContent = ''; stale = true; keep(); nudge(0); nudge(1); },
   back: () => {
     if (S.screen === 'between') return go('walk', { r: 0, i: 5 });
     saveNote();
@@ -248,16 +322,18 @@ const ACTS = {
   rewalk: () => go('walk', { r: 0, i: 0, fix: false, coin: null, felt: null }),
   coin: () => go('coin'), toroads: () => go('roads'), choose: () => go('choose'),
   flip: async () => {
-    document.querySelector('[data-act=flip]').disabled = true;
+    if (flipping) return; flipping = true; nudge(0); nudge(1);
     const side = M.flip(), coin = $('#coin');
     if (!calm.matches) await coin.animate([
       { transform: 'translateY(0) rotateX(0)', easing: 'cubic-bezier(.2,.7,.4,1)' },
-      { transform: `translateY(-190px) rotateX(${900 + side * 90}deg)`, easing: 'cubic-bezier(.6,0,.8,.4)' },
-      { transform: `translateY(0) rotateX(${1800 + side * 180}deg)` }], { duration: 1700 }).finished.catch(() => {});
+      { transform: `translateY(-26vh) rotateX(${900 + side * 90}deg)`, easing: 'cubic-bezier(.6,0,.8,.4)' },
+      { transform: `translateY(0) rotateX(${1800 + side * 180}deg)`, offset: 0.82 },
+      { transform: `translateY(-16px) rotateX(${1800 + side * 180}deg)`, offset: 0.9 }, { transform: `translateY(0) rotateX(${1800 + side * 180}deg)` }], { duration: 1900 }).finished.catch(() => {});
+    flipping = false;
     if (S.screen === 'coin' && !help) go('coin', { coin: side, felt: null });
   },
   felt: d => go('coin', { felt: d.k }),
-  pick: d => { S.text = $('#text').value; S.chose = +d.i; pressed('pick', b => +b.dataset.i === S.chose); $('#err').textContent = ''; keep(); },
+  pick: d => { S.text = $('#text').value; S.chose = +d.i; nudge(S.chose); pressed('pick', b => +b.dataset.i === S.chose); $('#err').textContent = ''; keep(); },
   months: d => { S.months = +d.m; pressed('months', b => +b.dataset.m === S.months); keep(); },
   letter: d => go('letter', { id: d.id }),
   outcome: d => { letters.find(l => l.id === S.id).outcome = d.k; saveLetters(); render({ focus: false, top: false }); view.querySelector(`[data-k=${d.k}]`).focus(); },
@@ -285,9 +361,9 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACTS[b.dataset.act](b.dataset);
 });
 view.addEventListener('input', e => {
-  const { id, name, value } = e.target;
+  const { id, value } = e.target;
+  if (id === 'dial') return drag(value / 25);
   if (id === 'a' || id === 'b') { if (S.q) S.q = ''; S[id] = value; stale = true; $('#err').textContent = ''; }
-  if (name === 'v') { S.roads[S.r][S.i] = { v: value === 'x' ? null : +value, note: $('#note').value.trim() }; $('#next').disabled = false; }
   if (id === 'note') saveNote();
   if (id === 'text') S.text = value;
   keep();
@@ -296,7 +372,7 @@ view.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'start') {
     S.a = S.a.trim(); S.b = S.b.trim();
-    if (!S.a || !S.b) { $('#err').textContent = 'Give both roads a name first.'; return $(S.a ? '#b' : '#a').focus(); }
+    if (!S.a || !S.b) { $('#err').textContent = 'Give both roads a name first.'; shake(S.a ? 'right' : 'left'); return $(S.a ? '#b' : '#a').focus(); }
     if (M.needsPerson(`${S.a} . ${S.b}`)) { help = true; return render(); }
     const same = store.get('fork.walked'), key = `${S.a}\n${S.b}`;
     if (same !== key) { S.roads = [[], []]; Object.assign(S, { coin: null, felt: null, chose: null, text: '' }); store.set('fork.walked', key); }
@@ -305,7 +381,7 @@ view.addEventListener('submit', e => {
     go('walk', { r, i, fix: false });
   }
   if (e.target.id === 'stop') {
-    if (!S.roads[S.r][S.i]) return;
+    if (!answer()) return;
     saveNote();
     if (S.fix) return go('roads', { fix: false });
     if (S.i < 5) return go('walk', { i: S.i + 1 });
@@ -317,12 +393,56 @@ view.addEventListener('submit', e => {
     const sealedAt = today(), id = `${sealedAt}-${Math.random().toString(36).slice(2, 8)}`;
     letters.unshift(M.cleanLetter({ ...S, id, sealedAt, openAt: M.addMonths(sealedAt, S.months), outcome: null }));
     const saved = saveLetters();
-    S = { ...fresh(), id }; go('letter');
+    S = { ...fresh(), id }; justSealed = true; go('letter');
     if (!saved) $('#said').textContent = 'This browser wouldn’t save the letter, so copy it now.';
   }
 });
+view.addEventListener('change', e => { if (e.target.id === 'dial') settle(); });
+view.addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  if (e.target.id !== 'dial') return;
+  if (step) { e.preventDefault(); setAnswer(Math.max(0, Math.min(4, (answer()?.v ?? 2) + step))); }
+  else if (e.key === ' ') { e.preventDefault(); if (!answer()) setAnswer(2); }
+});
+// Tapping the slider without moving it still counts as an answer.
+view.addEventListener('pointerup', e => { if (e.target.id === 'dial') setAnswer(Math.round(e.target.value / 25)); });
+view.addEventListener('focusin', e => { lean = { a: 0, b: 1 }[e.target.id] ?? null; if (lean !== null) shake(lean ? 'right' : 'left'); });
+view.addEventListener('focusout', () => { lean = null; });
+
+// ---------------------------------------------------------------- playing with the picture
+const nudge = i => { now.swingV[i] += 2.2; };
+function shake(side) {
+  if (calm.matches) return;
+  const d = side === 'left' ? 1 : -1;
+  view.querySelector(`.post .${side}`)?.animate([0, 4, -2.6, 1.5, -0.7, 0].map(a => ({ transform: `rotate(${a * d}deg)` })), { duration: 800, easing: 'ease-out' });
+}
+addEventListener('pointermove', e => {
+  if (mouse.seen) touch.gust = Math.max(-0.5, Math.min(0.5, touch.gust - (e.clientX - mouse.x) * 0.006));
+  else { touch.x = e.clientX; touch.y = e.pageY; }
+  Object.assign(mouse, { x: e.clientX, y: e.pageY, on: 1, seen: true });
+}, { passive: true });
+addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') Object.assign(mouse, { on: 0, seen: false }); });
+document.documentElement.addEventListener('pointerleave', () => { Object.assign(mouse, { on: 0, seen: false }); });
+
+pet.addEventListener('click', () => {
+  if (!now.hop) now.hopV = 3.4;
+  const s = document.createElement('span'); s.className = 'woof'; s.textContent = 'Woof'; pet.append(s); setTimeout(() => s.remove(), 900);
+});
+sunGrip.addEventListener('pointerdown', e => {
+  e.preventDefault(); sunGrip.setPointerCapture(e.pointerId); sunGrip.classList.add('held');
+  const from = e.clientY, start = live ?? answer()?.v ?? 2;
+  const move = m => drag(start + ((from - m.clientY) / (now.floor * (SUN.low - SUN.high))) * 4);
+  const done = () => { sunGrip.removeEventListener('pointermove', move); sunGrip.classList.remove('held'); if (live === null) drag(start); settle(); };
+  sunGrip.addEventListener('pointermove', move);
+  for (const k of ['lostpointercapture']) sunGrip.addEventListener(k, done, { once: true });
+});
+// The coin can be flicked upwards as well as tapped.
+let flickY = null;
+view.addEventListener('pointerdown', e => { flickY = e.target.closest('#toss') ? e.clientY : null; });
+addEventListener('pointerup', e => { if (flickY !== null && flickY - e.clientY > 24) ACTS.flip(); flickY = null; });
+
 addEventListener('resize', measure);
-document.fonts?.load('700 18px Overpass').then(() => { stale = true; });
+document.fonts?.load('700 18px "Stick No Bills"').then(() => { stale = true; });
 
 function openLink() {
   const l = location.hash.startsWith('#letter-') && M.unpack(location.hash.slice(8));

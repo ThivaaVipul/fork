@@ -2,13 +2,13 @@
 
 **Walk both roads before you choose one.**
 
-Fork is an interactive way to think through a decision. Name two options and each becomes a road. As you walk it, your answers change the land around you. It never tells you what to do; it helps you notice what you already think.
+Fork is an interactive way to think through a decision. Write two options on a signpost and each becomes a road. As you walk it, your answers change the land around you. It never tells you what to do; it helps you notice what you already think.
 
 ![A road splitting in two: one side dull and flat, the other steep and bright](docs/start.png)
 
 ## How it works
 
-1. **Walk each road.** Six short questions: what it gives you, what you leave behind, whether you could turn back, and how it feels in 10 days, 10 months and 10 years.
+1. **Walk each road.** Six short questions, answered by dragging a slider or the sun itself: what it gives you, what you leave behind, whether you could turn back, and how it feels in 10 days, 10 months and 10 years.
 2. **Watch the land change.** Sunlight is how good it feels, trees are what you gain, rocks are what you leave behind, steep hills are choices that are hard to undo, and fog is what you don't know yet.
 3. **See both roads together,** and go back to clear any fog.
 4. **Flip a coin, once.** What you feel when it lands often says more than the coin does.
@@ -16,9 +16,11 @@ Fork is an interactive way to think through a decision. Name two options and eac
 
 ![A traveller and a dog on a sunny road, with a question below](docs/walk.png)
 
+You can also brush the trees, push the fog around and pet the dog. Everything works from the keyboard too, and the drifting and swinging stop for people who ask their device for less motion.
+
 ## Privacy
 
-There is no server, account, tracking or AI. Everything you write stays in your browser's storage, and the font is served from this repo.
+There is no server, account, tracking or AI. Everything you write stays in your browser's storage, and the fonts are served from this repo.
 
 A letter's link holds the whole letter. It is packed, **not encrypted**: anyone with the link can read it, and the opening date is a promise to yourself, not a lock.
 
@@ -43,4 +45,4 @@ npm test    # needs Node 20 or later
 
 ## Licence
 
-Code and art: [MIT](LICENSE). The Overpass font: [SIL Open Font License](fonts/OFL.txt).
+Code and art: [MIT](LICENSE). Fonts, both under the SIL Open Font License: [Stick No Bills](fonts/OFL-StickNoBills.txt) by Mooniak, drawn from Sri Lankan street signs, and [Overpass](fonts/OFL-Overpass.txt).

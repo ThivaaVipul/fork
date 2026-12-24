@@ -1,9 +1,13 @@
 // Draws the land. Two views: `drawFork` (both roads from above) and `drawWalk` (beside the traveller).
 // Every picture is made from the numbers that shapeOf() returns.
 
-export const PLUM = '#2b1a3f', CORAL = '#ff5a3c', TEAL = '#0f8b8d';
-export const SIDES = [CORAL, TEAL];
-const FONT = 'Overpass, "Noto Sans Sinhala", "Noto Sans Tamil", system-ui, sans-serif';
+export const PLUM = '#2b1a3f', CORAL = '#ff5a3c', MARIGOLD = '#ffb81c';
+export const SIDES = [CORAL, MARIGOLD];
+const SIGN = '"Stick No Bills", Overpass, "Noto Sans Sinhala", "Noto Sans Tamil", system-ui, sans-serif';
+
+// What the pointer is doing to the land. The page eases these; the drawing only reads them.
+export const touch = { x: 0, y: 0, on: 0, gust: 0, time: 0 };
+const NIGHT = '43,26,63';
 
 // The land in three moods: heavy, plain, bright.
 const MOODS = [
@@ -18,6 +22,7 @@ const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const rand = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 const rgb = (c, a = 1) => `rgba(${c.map(Math.round)},${a})`;
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
+const pop = t => t + Math.sin(t * Math.PI) * 0.16; // things spring up a little too far, then settle
 const mood = (light, part) => {
   const l = clamp(light) * 2, i = l < 1 ? 0 : 1;
   return mix(MOODS[i][part], MOODS[i + 1][part], l - i);
@@ -58,8 +63,15 @@ function cloud(g, x, y, s, light, alpha) {
   shape(0, rgb(dark(c, 0.16))); g.beginPath(); g.rect(x - 80 * s, y - 60 * s, 160 * s, 62 * s); g.clip(); shape(-3 * s, rgb(c));
   g.restore();
 }
+function sway(g, x, y, s, draw) {
+  const lean = Math.sin(touch.time * 1.3 + x * 0.02) * 0.02 + touch.gust * Math.exp(-(((x - touch.x) / 110) ** 2));
+  g.save(); g.translate(x, y); g.transform(1, 0, -lean, 1, 0, 0); g.translate(-x, -y); draw(); g.restore();
+}
 function tree(g, x, y, s, light, kind) {
   if (s < 0.04) return;
+  sway(g, x, y, s, () => plant(g, x, y, s, light, kind));
+}
+function plant(g, x, y, s, light, kind) {
   const leaf = mood(light, 'leaf'), h = (54 + kind * 34) * s;
   g.fillStyle = 'rgba(30,18,50,.22)'; g.beginPath(); g.ellipse(x - 12 * s, y + 1, 26 * s, 5 * s, 0, 0, 7); g.fill();
   g.fillStyle = rgb(dark(mood(light, 'ground'), 0.45)); g.fillRect(x - 2.5 * s, y - h * 0.6, 5 * s, h * 0.6 + 1);
@@ -82,10 +94,15 @@ function stone(g, x, y, s, light, seed) {
 }
 function flower(g, x, y, s, seed) {
   if (s < 0.1) return;
+  sway(g, x, y, s, () => bloom(g, x, y, s, seed));
+}
+function bloom(g, x, y, s, seed) {
   g.strokeStyle = 'rgba(20,70,70,.7)'; g.lineWidth = 1.6 * s; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1.5 * s, y - 11 * s); g.stroke();
   g.fillStyle = ['#ffd84d', '#ff7f6b', '#ffffff'][Math.floor(rand(seed) * 3)]; g.beginPath(); g.arc(x + 1.5 * s, y - 13 * s, 3.6 * s, 0, 7); g.fill();
 }
 function puff(g, x, y, rx, ry, alpha) {
+  const dx = x - touch.x, dy = y - touch.y, far = Math.hypot(dx, dy) || 1, reach = rx * 0.95;
+  if (far < reach) { const push = (1 - far / reach) * touch.on; x += (dx / far) * push * reach * 0.8; y += (dy / far) * push * ry * 0.5; alpha *= 1 - push * 0.75; }
   if (alpha <= 0.01) return;
   g.save(); g.translate(x, y); g.scale(1, ry / rx);
   const f = g.createRadialGradient(0, 0, 0, 0, 0, rx);
@@ -102,12 +119,12 @@ function fitText(g, text, max) {
 // ---------------------------------------------------------------- both roads
 
 /** One side of the fork, painted across the whole canvas. `dir` is -1 for the left road and 1 for the right. */
-function drawSide(g, W, H, floor, p, dir) {
+function drawSide(g, W, H, floor, p, dir, grow) {
   const [d, m, y] = p.light, hz = floor * 0.5, endX = W / 2 + dir * W * 0.29, deep = floor - hz;
   sky(g, W, hz + 20, y);
   sun(g, W / 2 + dir * W * 0.36, hz * lerp(0.95, 0.3, y), clamp(Math.min(W, floor * 1.4) * 0.05, 15, 42), y);
   const cs = clamp(W / 1100, 0.45, 1.15);
-  for (let i = 0; i < 5; i++) cloud(g, W / 2 + dir * W * (0.05 + i * 0.115), hz * (0.24 + rand(i + 3) * 0.34), cs * (0.8 + rand(i) * 0.7), y, clamp(1.25 - y * 1.2 - i * 0.08));
+  for (let i = 0; i < 5; i++) cloud(g, W / 2 + dir * W * (0.05 + i * 0.115 + Math.sin(touch.time * 0.06 + i * 2) * 0.03), hz * (0.24 + rand(i + 3) * 0.34), cs * (0.8 + rand(i) * 0.7), y, clamp(1.25 - y * 1.2 - i * 0.08));
   const ridge = (x, amp, f, s) => (Math.abs(Math.sin(x * f + s)) * 0.62 + Math.abs(Math.sin(x * f * 2.3 + s * 2)) * 0.38) * amp;
   land(g, W, H, x => hz + 6 - ridge(x, hz * (0.12 + p.steep * 0.42), 5.2 / W, dir + 2), rgb(pale(mood(y, 'far'), 0.22)));
   const hump = (x, k) => p.steep * hz * k * Math.exp(-(((x - endX) / (W * 0.17)) ** 2));
@@ -115,7 +132,6 @@ function drawSide(g, W, H, floor, p, dir) {
   land(g, W, H, yFar, rgb(mood(y, 'far')));
   land(g, W, H, x => hz + deep * 0.27 + Math.sin(x * 6 / W + 2 * dir) * deep * 0.05 - hump(x, 0.16), rgb(mood(m, 'mid')));
   land(g, W, H, x => hz + deep * 0.6 + Math.sin(x * 5 / W - dir) * deep * 0.05, rgb(mood(d, 'near')));
-  land(g, W, H, x => floor + deep * 0.05 + Math.sin(x * 8 / W) * deep * 0.02, rgb(mood(d, 'ground')));
 
   const endY = yFar(endX) + 2, base = clamp(W * 0.085, 40, 104);
   const at = t => ({
@@ -136,28 +152,30 @@ function drawSide(g, W, H, floor, p, dir) {
   const lightAt = t => (t < 0.45 ? d : t < 0.75 ? lerp(d, m, (t - 0.45) / 0.3) : lerp(m, y, clamp((t - 0.75) / 0.2)));
   const layer = near => {
     for (const o of things) {
-      const s = size * lerp(1.15, 0.2, Math.pow(o.t, 0.7)), l = lightAt(o.t), r = rand(o.i * 5 + 1);
+      const s = size * lerp(1.15, 0.2, Math.pow(o.t, 0.7)) * pop(smooth((grow * 1.5 - o.t) * 2.4)), l = lightAt(o.t), r = rand(o.i * 5 + 1);
       if (near !== o.y > at(0.5).y) continue;
-      if (o.i % 4 === 0) stone(g, o.x, o.y, s * smooth((p.stones - r * 0.8) * 5), l, o.i);
+      if (o.i % 4 === 0) stone(g, o.x, o.y, s * pop(smooth((p.stones - r * 0.8) * 5)), l, o.i);
       else if (o.i % 4 === 1) flower(g, o.x, o.y, s * 1.2 * smooth((p.bloom - 0.2 - r * 0.5) * 5), o.i);
-      else tree(g, o.x, o.y, s * smooth((p.bloom - r * 0.85 + 0.06) * 6), l, rand(o.i * 2));
+      else tree(g, o.x, o.y, s * pop(smooth((p.bloom - r * 0.85 + 0.06) * 6)), l, rand(o.i * 2));
     }
   };
   layer(false);
-  for (let k = 0; k < 90; k++) {
+  for (let k = 0; k < 90 * grow; k++) {
     const a = at(k / 90), b = at((k + 1.6) / 90);
     poly(g, [[a.x - a.w / 2, a.y], [a.x + a.w / 2, a.y], [b.x + b.w / 2, b.y], [b.x - b.w / 2, b.y]], rgb(mood(lightAt(k / 90) * 0.5 + 0.4, 'road')));
   }
-  for (let t = 0.03; t < 0.93; t += 0.02 + 0.05 * (1 - t)) {
+  for (let t = 0.03; t < 0.93 * grow; t += 0.02 + 0.05 * (1 - t)) {
     const a = at(t), b = at(t + 0.022 * (1.25 - t));
     poly(g, [[a.x - a.w * 0.035, a.y], [a.x + a.w * 0.035, a.y], [b.x + b.w * 0.035, b.y], [b.x - b.w * 0.035, b.y]], 'rgba(255,255,255,.95)');
   }
   layer(true);
   [0.16, 0.3, 0.42, 0.56, 0.74, 0.93].forEach((t, i) => {
     const q = at(t), s = lerp(1, 0.5, t);
-    for (let k = -1; k < 2; k++) puff(g, q.x + dir * W * 0.03 + k * W * 0.075 * s, q.y - 14 * s + k * 5, W * 0.13 * s, floor * 0.105 * s, p.fog[i] * 0.85);
+    for (let k = -1; k < 2; k++) puff(g, q.x + dir * W * 0.03 + k * W * 0.075 * s, q.y - 14 * s + k * 5, W * 0.13 * s, floor * 0.105 * s, p.fog[i] * 0.85 * grow);
   });
+  land(g, W, H, x => crest(x, W, floor), rgb(mood(d, 'ground')));
 }
+const crest = (x, W, floor) => floor - 10 - Math.cos((x / W - 0.5) * 5) * floor * 0.03;
 
 function fingerSign(g, x, y, w, h, dir, color, text) {
   const tip = h * 0.42, a = x - w / 2, b = x + w / 2;
@@ -169,41 +187,63 @@ function fingerSign(g, x, y, w, h, dir, color, text) {
 }
 
 let spare;
-/** Both roads. `names` go on the signpost where the road splits. */
-export function drawFork(g, W, H, floor, shapes, names, dpr = 1) {
-  drawSide(g, W, H, floor, shapes[0], -1);
+function sinkIntoNight(g, W, H, floor) {
+  const n = g.createLinearGradient(0, floor + (H - floor) * 0.3, 0, H);
+  n.addColorStop(0, `rgba(${NIGHT},0)`); n.addColorStop(1, `rgb(${NIGHT})`);
+  g.fillStyle = n; g.fillRect(0, floor, W, H - floor);
+}
+/**
+ * Both roads. `names` go on the signpost where the road splits, or null to leave it off.
+ * `split` (0..1) is how far the left road's world reaches across the sky; `grow` (0..1) unrolls the roads.
+ */
+export function drawFork(g, W, H, floor, shapes, names, { dpr = 1, split = 0.5, grow = 1, face = 1, hop = 0, swing = [0, 0], stand = 0 } = {}) {
+  const lean = (split - 0.5) * W, soft = W * 0.035;
+  // Each world is painted only as far as it can be seen.
+  const seam = [W / 2, split * W, W / 2 - (lean * (H - floor)) / floor], right = Math.max(...seam) + soft * 1.6, left = Math.min(...seam) - soft * 1.6;
+  const within = (c, x, w, paint) => { c.save(); c.beginPath(); c.rect(x, 0, w, H); c.clip(); paint(); c.restore(); };
+  within(g, 0, right, () => drawSide(g, W, H, floor, shapes[0], -1, grow));
   spare ??= document.createElement('canvas');
-  spare.width = g.canvas.width; spare.height = g.canvas.height;
+  if (spare.width !== g.canvas.width || spare.height !== g.canvas.height) { spare.width = g.canvas.width; spare.height = g.canvas.height; }
   const o = spare.getContext('2d');
-  o.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawSide(o, W, H, floor, shapes[1], 1);
+  o.setTransform(dpr, 0, 0, dpr, 0, 0); o.clearRect(0, 0, W, H);
+  within(o, left, W - left, () => drawSide(o, W, H, floor, shapes[1], 1, grow));
+  // The two worlds meet along a line that pivots where the road splits.
   o.globalCompositeOperation = 'destination-in';
-  const fade = o.createLinearGradient(W * 0.46, 0, W * 0.54, 0);
+  const len = Math.hypot(floor, lean), nx = floor / len, ny = lean / len;
+  const fade = o.createLinearGradient(W / 2 - nx * soft, floor - ny * soft, W / 2 + nx * soft, floor + ny * soft);
   fade.addColorStop(0, 'transparent'); fade.addColorStop(1, '#000');
   o.fillStyle = fade; o.fillRect(0, 0, W, H); o.globalCompositeOperation = 'source-over';
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(spare, 0, 0); g.restore();
-  // The shared road leading up to the split.
-  const base = clamp(W * 0.085, 40, 104), road = rgb(mood((shapes[0].light[0] + shapes[1].light[0]) * 0.25 + 0.4, 'road'));
-  poly(g, [[W / 2 - base * 0.62, floor * 0.985], [W / 2 + base * 0.62, floor * 0.985], [W / 2 + base * 0.95, H], [W / 2 - base * 0.95, H]], road);
-  for (let y = floor + 6; y < H; y += 46) g.fillStyle = 'rgba(255,255,255,.95)', g.fillRect(W / 2 - base * 0.04, y, base * 0.08, 26);
-  if (!names) return;
-  const fs = clamp(W * 0.019, 14, 21), h = fs * 1.9, max = W * 0.36, y = floor * 0.74 - h;
-  g.font = `700 ${fs}px ${FONT}`;
-  g.fillStyle = 'rgba(30,18,50,.3)'; g.beginPath(); g.ellipse(W / 2 - 12, floor * 0.9, 24, 4, 0, 0, 7); g.fill();
-  g.fillStyle = '#4a3560'; g.fillRect(W / 2 - 4, y - h * 1.35, 8, floor * 0.9 - y + h * 1.35); g.fillStyle = '#6c5488'; g.fillRect(W / 2, y - h * 1.35, 4, floor * 0.9 - y + h * 1.35);
-  names.forEach((n, i) => {
-    const dir = i ? 1 : -1, t = fitText(g, n, max - h * 1.2), w = Math.max(h * 2.6, g.measureText(t).width + h * 1.2);
-    fingerSign(g, W / 2 + dir * (w / 2 - h * 0.45), y - (i ? 0 : h * 1.15), w, h, dir, SIDES[i], t);
-  });
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const cut = Math.max(0, Math.floor(left * dpr)), cw = spare.width - cut; g.drawImage(spare, cut, 0, cw, spare.height, cut, 0, cw, spare.height); g.restore();
+  sinkIntoNight(g, W, H, floor);
+
+  const u = clamp(floor / 430, 0.5, 1.15), foot = crest(W / 2, W, floor) + 7;
+  if (names) {
+    const fs = clamp(W * 0.026, 18, 30), h = fs * 1.6, max = W * 0.4, y = foot - 118 * u - h;
+    g.fillStyle = 'rgba(30,18,50,.3)'; g.beginPath(); g.ellipse(W / 2 - 12, foot, 24, 4, 0, 0, 7); g.fill();
+    g.fillStyle = '#4a3560'; g.fillRect(W / 2 - 5, y - h * 1.4, 10, foot - y + h * 1.4); g.fillStyle = '#7a6296'; g.fillRect(W / 2 + 1, y - h * 1.4, 4, foot - y + h * 1.4);
+    g.font = `700 ${fs}px ${SIGN}`;
+    names.forEach((n, i) => {
+      const dir = i ? 1 : -1, t = fitText(g, n, max - h * 1.2), w = Math.max(h * 2.6, g.measureText(t).width + h * 1.3), sy = y - (i ? 0 : h * 1.18);
+      g.save(); g.translate(W / 2, sy + h / 2); g.rotate(swing[i] * dir); g.translate(-W / 2, -sy - h / 2);
+      fingerSign(g, W / 2 + dir * (w / 2 - h * 0.45), sy, w, h, dir, SIDES[i], t); g.restore();
+    });
+  }
+  // `stand` keeps the pair clear of whatever the page has put in the middle: one on each side of it.
+  const px = W / 2 + (stand ? stand + 30 * u : 62 * u), dogX = stand ? W / 2 - stand - 34 * u : px + 58 * u;
+  dog(g, dogX, crest(dogX, W, floor) + 7 - hop * 34 * u, u, 0, false, touch.time, 0, stand ? 1 : face);
+  traveller(g, px, crest(px, W, floor) + 7, u * 1.12, 0.6, false, '#fff', touch.time, stand ? -1 : face);
+  return { dog: { x: dogX, y: crest(dogX, W, floor) - 14 * u, s: u } };
 }
 
 // ---------------------------------------------------------------- on foot
 
+/** Where the sun hangs beside the traveller, as shares of the picture. The page uses it to let people drag the sun. */
+export const SUN = { x: 0.76, low: 0.52, high: 0.2 };
 export const GAP = 620;
 export const stopX = i => 430 + i * GAP;
 
-function traveller(g, x, y, s, phase, moving, color, time) {
-  g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = 'round'; g.lineJoin = 'round';
+function traveller(g, x, y, s, phase, moving, color, time, face = 1) {
+  g.save(); g.translate(x, y); g.scale(s * face, s); g.lineCap = 'round'; g.lineJoin = 'round';
   g.fillStyle = 'rgba(30,18,50,.28)'; g.beginPath(); g.ellipse(-8, 2, 26, 4.5, 0, 0, 7); g.fill();
   const bob = moving ? Math.abs(Math.cos(phase)) * 2.6 : Math.sin(time * 2) * 0.7;
   const leg = (ph, c) => {
@@ -214,8 +254,8 @@ function traveller(g, x, y, s, phase, moving, color, time) {
   };
   leg(phase + Math.PI, '#33244c'); 
   g.translate(0, -bob);
-  g.fillStyle = '#ffc93c'; g.beginPath(); g.roundRect(-24, -62, 17, 29, 6); g.fill(); // backpack
-  g.fillStyle = '#e09f1f'; g.beginPath(); g.roundRect(-24, -45, 17, 12, 5); g.fill();
+  g.fillStyle = '#1aa39f'; g.beginPath(); g.roundRect(-24, -62, 17, 29, 6); g.fill(); // backpack
+  g.fillStyle = '#117a78'; g.beginPath(); g.roundRect(-24, -45, 17, 12, 5); g.fill();
   g.fillStyle = '#7c5cc4'; g.beginPath(); g.roundRect(-25, -68, 19, 8, 4); g.fill();
   g.translate(0, bob); leg(phase, '#46325f'); g.translate(0, -bob);
   g.fillStyle = color; g.beginPath(); g.moveTo(-11, -62); g.quadraticCurveTo(0, -69, 10, -62); g.lineTo(13, -27); g.quadraticCurveTo(0, -22, -13, -27); g.closePath(); g.fill();
@@ -224,16 +264,16 @@ function traveller(g, x, y, s, phase, moving, color, time) {
   g.strokeStyle = color; g.lineWidth = 7.5; g.beginPath(); g.moveTo(1, -57); g.lineTo(1 + Math.sin(swing) * 13, -57 + Math.cos(swing) * 13); g.stroke();
   g.strokeStyle = 'rgba(30,18,50,.25)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-3, -55); g.lineTo(-3 + Math.sin(swing) * 13, -55 + Math.cos(swing) * 13); g.stroke();
   g.strokeStyle = '#a8694a'; g.lineWidth = 5.5; g.beginPath(); g.moveTo(1 + Math.sin(swing) * 14, -57 + Math.cos(swing) * 14); g.lineTo(3 + Math.sin(swing + 0.35) * 24, -57 + Math.cos(swing + 0.35) * 24); g.stroke();
-  const wave = Math.sin(time * 5) * 3; // scarf
-  g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.moveTo(-3, -64); g.quadraticCurveTo(-16, -70 + wave, -28, -63 - wave); g.stroke();
+  const wave = Math.sin(time * 5) * 3, scarf = color === '#fff' ? '#7c5cc4' : '#fff';
+  g.strokeStyle = scarf; g.lineWidth = 6; g.beginPath(); g.moveTo(-3, -64); g.quadraticCurveTo(-16, -70 + wave, -28, -63 - wave); g.stroke();
   g.fillStyle = '#a8694a'; g.beginPath(); g.arc(3, -77, 11, 0, 7); g.fill(); g.beginPath(); g.arc(13.5, -75.5, 2.4, 0, 7); g.fill();
   g.fillStyle = '#1d1230'; g.beginPath(); g.arc(0.5, -80, 11.6, 2.5, 5.7); g.quadraticCurveTo(5, -83, -3, -72); g.fill(); g.beginPath(); g.arc(-10, -86, 5, 0, 7); g.fill();
   g.beginPath(); g.arc(8.5, -77, 1.4, 0, 7); g.fill();
-  g.lineWidth = 7; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(-5, -65); g.lineTo(7, -65); g.stroke();
+  g.lineWidth = 7; g.strokeStyle = scarf; g.beginPath(); g.moveTo(-5, -65); g.lineTo(7, -65); g.stroke();
   g.restore();
 }
-function dog(g, x, y, s, phase, moving, time, tilt) {
-  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(s, s); g.lineCap = 'round';
+function dog(g, x, y, s, phase, moving, time, tilt, face = 1) {
+  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(s * face, s); g.lineCap = 'round';
   g.fillStyle = 'rgba(30,18,50,.25)'; g.beginPath(); g.ellipse(-4, 2, 24, 3.5, 0, 0, 7); g.fill();
   const leg = (hx, ph, c) => { const a = moving ? Math.sin(ph) * 0.7 : 0; g.strokeStyle = c; g.lineWidth = 4.6; g.beginPath(); g.moveTo(hx, -15); g.lineTo(hx + Math.sin(a) * 13, -15 + Math.cos(a) * 13); g.stroke(); };
   leg(-11, phase + 2, '#c9a184'); leg(12, phase + 5, '#c9a184');
@@ -255,7 +295,8 @@ export function drawWalk(g, W, H, floor, p, v) {
   const ground = x => -(x * climb) - (Math.sin(x * 0.0061) * 15 + Math.sin(x * 0.0143 + 1) * 6) * (0.6 + p.steep * 0.5);
   const sx = x => (x - v.x) * u + ax, sy = x => (ground(x) - ground(v.x)) * u + gy;
   sky(g, W, floor, L);
-  sun(g, W * 0.78, floor * lerp(0.72, 0.2, L), 34 * u, L);
+  const sunAt = { x: W * SUN.x, y: floor * lerp(SUN.low, SUN.high, L), r: 34 * u };
+  sun(g, sunAt.x, sunAt.y, sunAt.r, L);
   const drift = v.time * 5 + v.x * 0.05;
   for (let i = 0; i < 7; i++) cloud(g, W + 120 - ((drift * (0.7 + rand(i) * 0.6) + i * 260 + 90) % (W + 320)), floor * (0.13 + rand(i + 20) * 0.26), u * (0.7 + rand(i + 5) * 0.8), L, clamp(1.2 - L * 1.15 - i * 0.04 + (i < 2 ? 0.3 : 0), 0, 0.95));
   if (L > 0.62) { g.strokeStyle = rgb(dark(mood(L, 'top'), 0.6), (L - 0.62) * 2.4); g.lineWidth = 2; for (let i = 0; i < 4; i++) { const bx = ((v.time * 22 + i * 47) % (W + 160)) - 80, by = floor * 0.3 + (i % 2) * 18 + i * 5, f = Math.sin(v.time * 7 + i) * 4; g.beginPath(); g.moveTo(bx - 9, by - f); g.quadraticCurveTo(bx - 3, by - 4, bx, by); g.quadraticCurveTo(bx + 3, by - 4, bx + 9, by - f); g.stroke(); } }
@@ -270,9 +311,9 @@ export function drawWalk(g, W, H, floor, p, v) {
   for (let i = Math.floor(from / 74); i * 74 < to; i++) {
     const x = i * 74 + rand(i) * 46, r = rand(i * 5 + 1), y = back(x) + 5 * u + rand(i + 9) * 8 * u;
     if (STOP_NEAR(x)) continue;
-    if (i % 4 === 0) stone(g, sx(x), y, u * 1.05 * smooth((p.stones - r * 0.8) * 5), L, i);
+    if (i % 4 === 0) stone(g, sx(x), y, u * 1.05 * pop(smooth((p.stones - r * 0.8) * 5)), L, i);
     else if (i % 4 === 2) flower(g, sx(x), y, u * 1.3 * smooth((p.bloom - 0.2 - r * 0.5) * 5), i);
-    else tree(g, sx(x), y, u * (0.9 + r * 0.6) * smooth((p.bloom - r * 0.85 + 0.06) * 6), L, rand(i * 2));
+    else tree(g, sx(x), y, u * (0.9 + r * 0.6) * pop(smooth((p.bloom - r * 0.85 + 0.06) * 6)), L, rand(i * 2));
   }
   // Road, seen from the side.
   const strip = (a, b, c) => { g.beginPath(); for (let x = from; x <= to; x += 12) g.lineTo(sx(x), sy(x) + a * u); for (let x = to; x >= from; x -= 12) g.lineTo(sx(x), sy(x) + b * u); g.closePath(); g.fillStyle = c; g.fill(); };
@@ -283,20 +324,33 @@ export function drawWalk(g, W, H, floor, p, v) {
   v.signs.forEach((text, i) => {
     const x = sx(stopX(i) + 64), y = sy(stopX(i) + 64) - 12 * u;
     if (x < -120 || x > W + 120) return;
-    g.font = `700 ${16 * u}px ${FONT}`; const w = g.measureText(text).width + 26 * u, h = 30 * u;
+    g.font = `700 ${21 * u}px ${SIGN}`; const w = g.measureText(text).width + 26 * u, h = 32 * u;
     g.fillStyle = '#4a3560'; g.fillRect(x - 3 * u, y - 82 * u, 6 * u, 82 * u);
     g.fillStyle = 'rgba(30,18,50,.35)'; g.beginPath(); g.roundRect(x - w / 2 + 3, y - 97 * u + 3, w, h, 5 * u); g.fill();
     g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - w / 2, y - 97 * u, w, h, 5 * u); g.fill();
-    g.fillStyle = v.color; g.fillRect(x - w / 2 + 5 * u, y - 72 * u, w - 10 * u, 2.5 * u);
+    g.fillStyle = v.color; g.fillRect(x - w / 2 + 5 * u, y - 70.5 * u, w - 10 * u, 2.5 * u);
     g.fillStyle = PLUM; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y - 82 * u);
   });
   const tilt = Math.atan2(sy(v.x) - sy(v.x - 62), 62 * u);
-  dog(g, sx(v.x - 62), sy(v.x - 62) + 4 * u, u * 0.95, v.x * 0.085, v.moving, v.time, tilt);
+  dog(g, sx(v.x - 62), sy(v.x - 62) + 4 * u - v.hop * 38 * u, u * 0.95, v.x * 0.085, v.moving, v.time, tilt);
   traveller(g, sx(v.x), sy(v.x) + 3 * u, u * 1.12, v.x * 0.052, v.moving, v.color, v.time);
+  sinkIntoNight(g, W, H, floor);
   if (L < 0.24) { g.strokeStyle = `rgba(225,215,240,${(0.24 - L) * 2})`; g.lineWidth = 1.3; g.beginPath(); for (let i = 0; i < 70; i++) { const x = rand(i) * (W + 80), y = ((rand(i + 100) + v.time * (0.9 + rand(i) * 0.4)) % 1) * floor * 1.1; g.moveTo(x, y); g.lineTo(x - 5, y + 15); } g.stroke(); }
   p.fog.forEach((f, i) => {
     if (f < 0.02) return;
-    for (let k = 0; k < 5; k++) puff(g, sx(stopX(i) + 40 + (k - 2) * 135 + Math.sin(v.time * 0.35 + k * 2) * 34), sy(stopX(i) + (k - 2) * 135) - (34 + (k % 2) * 58) * u, 215 * u, 92 * u, f * 0.72);
+    for (let k = 0; k < 5; k++) {
+      const y = sy(stopX(i) + (k - 2) * 135) - (34 + (k % 2) * 58) * u;
+      puff(g, sx(stopX(i) + 40 + (k - 2) * 135 + Math.sin(v.time * 0.35 + k * 2) * 34), y, 215 * u, 92 * u, f * 0.72 * clamp((floor - y) / (92 * u))); // thins out before it reaches the words
+    }
   });
+  if (v.grab > 0.02) { // the ring that says the sun can be moved
+    const { x, y, r } = sunAt, out = r * 1.42 + Math.sin(v.time * 3) * 3;
+    g.save(); g.globalAlpha = v.grab; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = rgb(mood(L, 'sun')); g.fill(); // in front of hills and fog while it can be moved
+    g.strokeStyle = '#fff'; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.arc(x, y, out, 0, 7); g.stroke();
+    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(x - 7, y + k * (out + 9)); g.lineTo(x, y + k * (out + 16)); g.lineTo(x + 7, y + k * (out + 9)); g.stroke(); }
+    g.restore();
+  }
+  return { sun: sunAt, dog: { x: sx(v.x - 62), y: sy(v.x - 62) - 18 * u, s: u } };
 }
 const STOP_NEAR = x => { const i = Math.round((x - 494) / GAP); return i >= 0 && i < 6 && Math.abs(x - stopX(i) - 64) < 48; };

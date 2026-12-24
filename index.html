@@ -3,22 +3,30 @@
 <head>
 <meta charset="utf-8">
 <title>Fork</title>
-<meta name="claude:search" content="Fork is an interactive decision maker. You name two roads, walk each one with a traveller and a dog, and your answers change an illustrated landscape of sun, hills and fog. Then you compare both roads, flip a coin to test your gut, and seal a letter to your future self. Also a visual alternative to a pros and cons list.">
+<meta name="claude:search" content="Fork is an interactive decision maker. You write two options on a signpost, then walk each road with a traveller and a dog. You drag the sun and sliders to answer, and the illustrated land changes with sun, trees, rocks, hills and fog. Then you compare both roads, flip a coin to test your gut, and seal a letter to your future self. Also a visual alternative to a pros and cons list.">
 <meta name="description" content="Walk both roads before you choose one. Your answers become the landscape.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2b1a3f">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b1a3f'/%3E%3Cpath d='M16 28V18M16 19Q16 12 7 6M16 19Q16 12 25 6' fill='none' stroke='%23ff5a3c' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/stick-no-bills-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="land" role="img" aria-label="A road that splits in two"></canvas>
+<button id="pet" type="button" aria-label="Pet the dog"></button>
 <header>
   <button id="home" type="button" aria-label="Fork, start page">
-    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 29V18M16 19Q16 11 6 4M16 19Q16 11 26 4" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>Fork
+    <svg viewBox="0 0 110 58" height="48" aria-hidden="true">
+      <path fill="#fff" d="M8 2h7v54H8z"/>
+      <path class="arm one" fill="#ff5a3c" d="M3 7h32l8 7-8 7H3z"/>
+      <path class="arm two" fill="#ffb81c" d="M3 27h19l7 6-7 6H3z"/>
+      <text x="35" y="56">ork</text>
+    </svg>
   </button>
-  <p id="where"></p>
+  <p id="where" hidden></p>
 </header>
-<main id="view"><noscript><section class="sign"><h1>Fork needs JavaScript to draw your roads.</h1></section></noscript></main>
+<main id="view"><noscript><div class="page"><div class="ground mid"><h1>Fork needs JavaScript to draw your roads.</h1></div></div></noscript></main>
+<div id="sun" hidden aria-hidden="true"></div>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

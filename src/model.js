@@ -3,17 +3,17 @@
 
 export const STOPS = [
   { id: 'gain', sign: 'Gains', ask: 'What does this road give you?', scale: 'How much does that matter to you?',
-    hint: 'New friends, more money, quiet mornings', levels: ['Hardly', 'A bit', 'Quite a bit', 'A lot', 'Hugely'], row: 'It gives you' },
+    hint: 'New friends, more money, quiet mornings', levels: ['Hardly', 'A bit', 'Quite a bit', 'A lot', 'Hugely'], land: 'The more it matters, the more trees grow.', row: 'It gives you' },
   { id: 'cost', sign: 'Costs', ask: 'What do you leave behind?', scale: 'How heavy is that?',
-    hint: 'Being near family, a steady routine', levels: ['Hardly', 'A bit', 'Quite a bit', 'A lot', 'Hugely'], row: 'You leave behind' },
+    hint: 'Being near family, a steady routine', levels: ['Hardly', 'A bit', 'Quite a bit', 'A lot', 'Hugely'], land: 'The heavier it is, the more rocks lie along the road.', row: 'You leave behind' },
   { id: 'back', sign: 'Way back', ask: 'If it goes wrong, can you turn back?', scale: 'Turning back would be',
-    hint: 'What would it take?', levels: ['Easy', 'Doable', 'Tricky', 'Hard', 'Never'], row: 'Turning back' },
+    hint: 'What would it take?', levels: ['Easy', 'Doable', 'Tricky', 'Hard', 'Never'], land: 'The harder it is to undo, the steeper the road.', row: 'Turning back' },
   { id: 'days', sign: '10 days', ask: 'You are ten days down this road.', scale: 'How does it feel?',
-    hint: 'What does an ordinary day look like?', levels: ['Awful', 'Hard', 'Okay', 'Good', 'Great'], row: 'In 10 days' },
+    hint: 'What does an ordinary day look like?', levels: ['Awful', 'Hard', 'Okay', 'Good', 'Great'], land: 'Drag the sun in the sky, or use the slider.', row: 'In 10 days' },
   { id: 'months', sign: '10 months', ask: 'Ten months have gone by.', scale: 'How does it feel now?',
-    hint: 'What has changed?', levels: ['Awful', 'Hard', 'Okay', 'Good', 'Great'], row: 'In 10 months' },
+    hint: 'What has changed?', levels: ['Awful', 'Hard', 'Okay', 'Good', 'Great'], land: 'Drag the sun in the sky, or use the slider.', row: 'In 10 months' },
   { id: 'years', sign: '10 years', ask: 'You look back from ten years on.', scale: 'How do you feel about it?',
-    hint: 'What are you glad about? What do you miss?', levels: ['Awful', 'Hard', 'Okay', 'Good', 'Great'], row: 'In 10 years' },
+    hint: 'What are you glad about? What do you miss?', levels: ['Awful', 'Hard', 'Okay', 'Good', 'Great'], land: 'Drag the sun in the sky, or use the slider.', row: 'In 10 years' },
 ];
 
 const at = (road, id) => road?.[STOPS.findIndex(s => s.id === id)];
