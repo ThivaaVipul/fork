@@ -1,4 +1,7 @@
 import * as M from './model.js';
+import en from './lang/en.js';
+import si from './lang/si.js';
+import ta from './lang/ta.js';
 import { drawFork, drawWalk, stopX, SIDES, SUN, touch } from './scene.js';
 
 const $ = s => document.querySelector(s);
@@ -7,13 +10,18 @@ const view = $('#view'), canvas = $('#land'), g = canvas.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const framed = self !== top; // shown inside another page: no downloads and no usable address to share
 const today = () => M.dayString(new Date());
-const niceDate = d => new Date(+d.slice(0, 4), d.slice(5, 7) - 1, +d.slice(8)).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+const niceDate = d => t.date(+d.slice(0, 4), d.slice(5, 7) - 1, +d.slice(8));
 
 // ---------------------------------------------------------------- saving (only ever in this browser)
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
+const LANGS = { en, si, ta };
+/** The words on the page: the language picked last time, else the browser's, else English. */
+let t = LANGS[store.get('fork.lang')] ?? navigator.languages?.map(l => LANGS[l.slice(0, 2)]).find(Boolean) ?? en;
+const words = i => t.stops[M.STOPS[i]];
+
 let letters = (Array.isArray(store.get('fork.letters')) ? store.get('fork.letters') : []).map(M.cleanLetter).filter(Boolean);
 const saveLetters = () => store.set('fork.letters', letters);
 
@@ -33,7 +41,7 @@ function restore(d) {
 const keep = () => { store.set('fork.draft', S); };
 
 const names = () => [S.a, S.b];
-const question = o => o.q || `${o.a} or ${o.b}?`;
+const question = o => o.q || t.question(o.a, o.b);
 
 const MOOD = [['#4a4066', '#8b7690'], ['#6f6592', '#c5a0a5'], ['#8f8cc4', '#f7c9b4'], ['#5a98d6', '#fbd9ab'], ['#2c9ee0', '#ffe3a1']];
 const FEEL = ['days', 'months', 'years'];
@@ -52,118 +60,113 @@ function sunPath(road, name) {
   const v = [3, 4, 5].map(i => road[i]?.v ?? null), X = [50, 160, 270], y = a => 92 - a * 17, id = `p${name}`;
   const cols = v.map(a => (a === null ? ['#8d809c', '#cfc5da'] : MOOD[a]));
   const seg = [0, 1].filter(i => v[i] !== null && v[i + 1] !== null).map(i => `<path d="M${X[i]} ${y(v[i])}C${X[i] + 55} ${y(v[i])} ${X[i] + 55} ${y(v[i + 1])} ${X[i + 1]} ${y(v[i + 1])}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round"/>`).join('');
-  const label = i => (v[i] === null ? 'Fog' : M.STOPS[i + 3].levels[v[i]]);
-  return `<svg class="sunpath" viewBox="0 0 320 128" role="img" aria-label="${[0, 1, 2].map(i => `${M.STOPS[i + 3].sign}: ${label(i)}`).join(', ')}"><defs>${[0, 1].map(k => `<linearGradient id="${id}${k}">${cols.map((c, i) => `<stop offset="${[0.12, 0.5, 0.88][i]}" stop-color="${c[k]}"/>`).join('')}</linearGradient>`).join('')}<linearGradient id="${id}m" x2="0" y2="1"><stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".95" stop-color="#fff"/></linearGradient><mask id="${id}k"><path fill="url(#${id}m)" d="M0 0h320v128H0z"/></mask></defs>
+  const label = i => (v[i] === null ? t.fog : words(i + 3).levels[v[i]]);
+  return `<svg class="sunpath" viewBox="0 0 320 128" role="img" aria-label="${[0, 1, 2].map(i => `${words(i + 3).sign}: ${label(i)}`).join(', ')}"><defs>${[0, 1].map(k => `<linearGradient id="${id}${k}">${cols.map((c, i) => `<stop offset="${[0.12, 0.5, 0.88][i]}" stop-color="${c[k]}"/>`).join('')}</linearGradient>`).join('')}<linearGradient id="${id}m" x2="0" y2="1"><stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".95" stop-color="#fff"/></linearGradient><mask id="${id}k"><path fill="url(#${id}m)" d="M0 0h320v128H0z"/></mask></defs>
     <path fill="url(#${id}0)" d="M0 0h320v128H0z"/><path fill="url(#${id}1)" mask="url(#${id}k)" d="M0 0h320v128H0z"/>${seg}
     ${v.map((a, i) => (a === null ? `<g fill="#fff" opacity=".85"><ellipse cx="${X[i]}" cy="56" rx="38" ry="9"/><ellipse cx="${X[i] - 14}" cy="68" rx="32" ry="8"/><ellipse cx="${X[i] + 16}" cy="46" rx="26" ry="7"/></g>` : `<circle cx="${X[i]}" cy="${y(a)}" r="22" fill="#fff6cf" opacity="${0.1 + a * 0.06}"/><circle cx="${X[i]}" cy="${y(a)}" r="13" fill="#fff6cf" opacity="${0.55 + a * 0.11}"/>`)).join('')}
-    <path fill="#2b1a3f" d="M-2 101q81-9 162-2t162-3v36H-2z"/><g fill="#fff" font-size="14" font-weight="700" text-anchor="middle">${X.map((x, i) => `<text x="${x}" y="119">${M.STOPS[i + 3].sign}</text>`).join('')}</g></svg>`;
+    <path fill="#2b1a3f" d="M-2 101q81-9 162-2t162-3v36H-2z"/><g fill="#fff" font-size="14" font-weight="700" text-anchor="middle">${X.map((x, i) => `<text x="${x}" y="119">${words(i + 3).sign}</text>`).join('')}</g></svg>`;
 }
 const envelope = (side, cls) => `<div class="env ${cls}" style="--c:${colour(side)}" aria-hidden="true"><i class="inside"></i><i class="sheet"></i><i class="front"></i><i class="flap"></i><i class="seal"></i></div>`;
 
 // ---------------------------------------------------------------- screens
-const EXAMPLES = [
-  ['Should I change jobs?', 'Stay in this job', 'Take the new one'],
-  ['Where should I live?', 'Stay close to home', 'Move abroad'],
-  ['What comes after school?', 'Go to university', 'Start working'],
-];
 const colour = i => ['var(--coral)', 'var(--marigold)'][i];
 
 const board = (name, r, tag = 'h2') => `<${tag} class="board ${r ? 'right' : 'left'}" style="--c:${colour(r)}"><span>${esc(name)}</span></${tag}>`;
 const roadColumns = (o, clear) => `<div class="roads">${[o.a, o.b].map((n, r) => {
   const road = o.roads[r];
-  const facts = M.STOPS.map((st, i) => {
-    const a = road[i], level = a && a.v !== null ? st.levels[a.v] : null, note = a?.note ? esc(a.note) : '';
+  const facts = M.STOPS.map((_, i) => {
+    const st = words(i), a = road[i], level = a && a.v !== null ? st.levels[a.v] : null, note = a?.note ? esc(a.note) : '';
     if (i > 2 && level && !note) return ''; // the sun's path already shows it
-    const body = i < 2 && level ? `${note || 'You didn’t write it down.'}<br><i>${i ? 'Weighs' : 'Matters'} ${level.toLowerCase()}.</i>` : [i > 2 && note ? '' : level, note].filter(Boolean).join('. ');
-    const fog = level ? '' : clear ? `<button class="plain clear" data-act="clear" data-r="${r}" data-i="${i}">Clear this fog</button>` : '<i>In fog</i>';
+    const body = i < 2 && level ? `${note || t.roads.noNote}<br><i>${st.amount(level)}</i>` : [i > 2 && note ? '' : level, note].filter(Boolean).join('. ');
+    const fog = level ? '' : clear ? `<button class="plain clear" data-act="clear" data-r="${r}" data-i="${i}">${t.roads.clearFog}</button>` : `<i>${t.roads.inFog}</i>`;
     return `<div class="fact"><b>${st.row}</b>${body}${body && fog ? '<br>' : ''}${fog}</div>`;
   }).join('');
-  return `<section>${board(n, r)}<p class="say">${M.describe(road)}</p>${sunPath(road, r)}${facts}</section>`;
+  return `<section>${board(n, r)}<p class="say">${M.describe(road, t)}</p>${sunPath(road, r)}${facts}</section>`;
 }).join('')}</div>`;
 
 const fogCount = () => S.roads.reduce((n, r) => n + M.fogStops(r).length, 0);
 const PAGES = {
   home: () => `<form class="page" id="start" novalidate>
       <div class="post">
-        <label class="board left" style="--c:var(--coral)"><span class="vh">One road</span><input type="text" id="a" maxlength="60" autocomplete="off" enterkeyhint="next" value="${esc(S.a)}" placeholder="Stay here"></label>
-        <label class="board right" style="--c:var(--marigold)"><span class="vh">The other road</span><input type="text" id="b" maxlength="60" autocomplete="off" enterkeyhint="go" value="${esc(S.b)}" placeholder="Move abroad"></label>
+        <label class="board left" style="--c:var(--coral)"><span class="vh">${t.road[0]}</span><input type="text" id="a" maxlength="60" autocomplete="off" enterkeyhint="next" value="${esc(S.a)}" placeholder="${t.signs[0]}"></label>
+        <label class="board right" style="--c:var(--marigold)"><span class="vh">${t.road[1]}</span><input type="text" id="b" maxlength="60" autocomplete="off" enterkeyhint="go" value="${esc(S.b)}" placeholder="${t.signs[1]}"></label>
       </div>
-      <div class="ground mid"><h1 tabindex="-1">Walk both roads before you choose one</h1>
-      <p>Write your two options on the signs. Your answers become the land you walk through.</p>
+      <div class="ground mid"><h1 tabindex="-1">${t.title}</h1>
+      <p>${t.intro}</p>
       <p class="error" id="err" role="alert"></p>
-      <div class="row"><button class="go"><span>Start walking</span></button></div>
-      <p class="tries">Or try ${EXAMPLES.map((e, i) => `<button type="button" class="plain" data-act="example" data-i="${i}">${['a new job', 'moving away', 'after school'][i]}</button>`).join(' ')}</p>
-      <p class="small">Fork never tells you what to do, and what you write stays in this browser.</p>
-      ${letters.length ? `<section class="letters"><h2>Your letters</h2><ul>${letters.map(l => `<li><button class="letter" data-act="letter" data-id="${esc(l.id)}">${envelope(l.chose ?? 0, 'closed')}<b>${esc(question(l))}</b><span>${M.canOpen(l, today()) ? 'Ready to open' : `Sealed until ${niceDate(l.openAt)}`}</span></button></li>`).join('')}</ul></section>` : ''}
+      <div class="row"><button class="go"><span>${t.start}</span></button></div>
+      <p class="tries">${t.orTry} ${t.examples.map((e, i) => `<button type="button" class="plain" data-act="example" data-i="${i}">${e.label}</button>`).join(' ')}</p>
+      <p class="small">${t.privacy}</p>
+      ${letters.length ? `<section class="letters"><h2>${t.letter.yours}</h2><ul>${letters.map(l => `<li><button class="letter" data-act="letter" data-id="${esc(l.id)}">${envelope(l.chose ?? 0, 'closed')}<b>${esc(question(l))}</b><span>${M.canOpen(l, today()) ? t.letter.ready : t.letter.until(niceDate(l.openAt))}</span></button></li>`).join('')}</ul></section>` : ''}
       </div></form>`,
 
   walk: () => {
-    const st = M.STOPS[S.i], a = S.roads[S.r][S.i], v = a?.v ?? null;
+    const st = words(S.i), a = S.roads[S.r][S.i], v = a?.v ?? null;
     return `<form class="page" id="stop"><div class="ground"><h1 tabindex="-1">${st.ask}</h1>
       <p id="landhint">${st.land}</p>
       <div class="ask"><span id="scale">${st.scale}</span> <output id="level" for="dial"></output></div>
       <div class="dial" id="dialbox"><div class="lane"></div><div class="knob"></div><input type="range" id="dial" min="0" max="100" step="1" value="${v === null ? 50 : v * 25}" aria-labelledby="scale" aria-describedby="landhint"></div>
       <div class="ticks">${st.levels.map((l, k) => `<button type="button" tabindex="-1" data-act="tick" data-v="${k}">${l}</button>`).join('')}</div>
-      <div class="extra"><button type="button" class="unsure" id="fog" data-act="fog" aria-pressed="false">I don’t know yet</button>
-      <label class="note"><span class="vh">In a few words, if you like</span><input type="text" id="note" maxlength="200" autocomplete="off" value="${esc(a?.note ?? '')}" placeholder="${st.hint}"></label></div>
-      <div class="row"><button class="go" id="next" ${a ? '' : 'disabled'}><span>${S.fix ? 'Back to both roads' : S.i === 5 ? 'Reach the end' : 'Keep walking'}</span></button>${S.fix ? '' : '<button type="button" class="plain" data-act="back">Go back a step</button>'}</div></div></form>`;
+      <div class="extra"><button type="button" class="unsure" id="fog" data-act="fog" aria-pressed="false">${t.unsure}</button>
+      <label class="note"><span class="vh">${t.noteLabel}</span><input type="text" id="note" maxlength="200" autocomplete="off" value="${esc(a?.note ?? '')}" placeholder="${st.hint}"></label></div>
+      <div class="row"><button class="go" id="next" ${a ? '' : 'disabled'}><span>${S.fix ? t.toBoth : S.i === 5 ? t.end : t.next}</span></button>${S.fix ? '' : `<button type="button" class="plain" data-act="back">${t.stepBack}</button>`}</div></div></form>`;
   },
 
-  between: () => `<div class="page"><div class="ground mid"><h1 tabindex="-1">You’re back where the road splits</h1>
-      <p>You’ve walked “${esc(S.a)}”. ${M.describe(S.roads[0])}</p><p>Now walk the other road as if you had already chosen it.</p>
-      <div class="row"><button class="go" data-act="second"><span>Walk “${esc(S.b)}”</span></button><button class="plain" data-act="back">Go back a step</button></div></div></div>`,
+  between: () => `<div class="page"><div class="ground mid"><h1 tabindex="-1">${t.between.title}</h1>
+      <p>${esc(t.between.walked(S.a))} ${M.describe(S.roads[0], t)}</p><p>${t.between.now}</p>
+      <div class="row"><button class="go" data-act="second"><span>${esc(t.between.go(S.b))}</span></button><button class="plain" data-act="back">${t.stepBack}</button></div></div></div>`,
 
   roads: () => {
     const fog = fogCount();
-    return `<div class="page"><div class="ground long"><h1 tabindex="-1">Here are both your roads</h1>
-      <p class="lead">${fog ? `${fog === 1 ? 'One part is' : `${fog} parts are`} still in fog. ${fog === 1 ? 'That’s the thing' : 'Those are the things'} worth finding out.` : 'There’s no fog left. You can see both roads clearly.'}</p>
+    return `<div class="page"><div class="ground long"><h1 tabindex="-1">${t.roads.title}</h1>
+      <p class="lead">${fog ? t.roads.fog(fog) : t.roads.clear}</p>
       ${roadColumns(S, true)}
-      <div class="row"><button class="go" data-act="coin"><span>Test it with a coin</span></button><button class="plain" data-act="choose">Skip the coin</button><button class="plain" data-act="rewalk">Walk them again</button></div></div></div>`;
+      <div class="row"><button class="go" data-act="coin"><span>${t.roads.coin}</span></button><button class="plain" data-act="choose">${t.roads.skip}</button><button class="plain" data-act="rewalk">${t.roads.again}</button></div></div></div>`;
   },
 
   coin: () => {
     const before = S.coin === null;
-    return `<div class="page">${before ? `<button class="pocket" data-act="flip" id="toss" aria-label="Flip the coin">${coinArt()}</button>` : `<div class="pocket">${coinArt()}</div>`}<div class="ground mid">${before ? `<h1 tabindex="-1">Let the coin choose for a second</h1>
-      <p>You don’t have to obey it. Just notice what you feel the moment it lands. You get one flip.</p>
-      <div class="row"><button class="go" data-act="flip"><span>Flip the coin</span></button><button class="plain" data-act="toroads">Back to both roads</button></div>`
-      : `<h1 tabindex="-1">The coin says “${esc(names()[S.coin])}”</h1>
-      <p class="lead">${S.felt ? esc(M.reading(S.felt, S.coin, names(), fogCount())) : 'What did you feel first?'}</p>
-      ${S.felt ? '<div class="row"><button class="go" data-act="choose"><span>Choose my road</span></button><button class="plain" data-act="toroads">Back to both roads</button></div>'
-        : `<div class="picks">${[['relief', 'Relieved'], ['sink', 'My heart sank'], ['none', 'Nothing much']].map(([k, t]) => `<button class="pick" data-act="felt" data-k="${k}">${t}</button>`).join('')}</div>`}`}</div></div>`;
+    return `<div class="page">${before ? `<button class="pocket" data-act="flip" id="toss" aria-label="${t.coin.flip}">${coinArt()}</button>` : `<div class="pocket">${coinArt()}</div>`}<div class="ground mid">${before ? `<h1 tabindex="-1">${t.coin.title}</h1>
+      <p>${t.coin.intro}</p>
+      <div class="row"><button class="go" data-act="flip"><span>${t.coin.flip}</span></button><button class="plain" data-act="toroads">${t.toBoth}</button></div>`
+      : `<h1 tabindex="-1">${esc(t.coin.says(names()[S.coin]))}</h1>
+      <p class="lead">${S.felt ? esc(M.reading(S.felt, S.coin, names(), fogCount(), t)) : t.coin.ask}</p>
+      ${S.felt ? `<div class="row"><button class="go" data-act="choose"><span>${t.coin.choose}</span></button><button class="plain" data-act="toroads">${t.toBoth}</button></div>`
+        : `<div class="picks">${Object.entries(t.coin.felt).map(([k, word]) => `<button class="pick" data-act="felt" data-k="${k}">${word}</button>`).join('')}</div>`}`}</div></div>`;
   },
 
-  choose: () => `<form class="page" id="seal"><div class="ground mid"><h1 tabindex="-1">Which road are you taking?</h1>
+  choose: () => `<form class="page" id="seal"><div class="ground mid"><h1 tabindex="-1">${t.choose.title}</h1>
       <div class="choice">${names().map((n, i) => `<button type="button" class="board ${i ? 'right' : 'left'}" style="--c:${colour(i)}" aria-pressed="${S.chose === i}" data-act="pick" data-i="${i}"><span>${esc(n)}</span></button>`).join('')}</div>
-      <label class="paperbox">A letter to the you who has walked it<textarea id="text" maxlength="4000" placeholder="I chose this because… I’m worried about… I hope that by now…">${esc(S.text)}</textarea></label>
-      <fieldset class="when"><legend>Open it in</legend>${[[1, '1 month'], [6, '6 months'], [12, '1 year']].map(([m, t]) => `<button type="button" class="pick" aria-pressed="${S.months === m}" data-act="months" data-m="${m}">${t}</button>`).join('')}</fieldset>
+      <label class="paperbox">${t.choose.letter}<textarea id="text" maxlength="4000" placeholder="${t.choose.hint}">${esc(S.text)}</textarea></label>
+      <fieldset class="when"><legend>${t.choose.when}</legend>${[1, 6, 12].map(m => `<button type="button" class="pick" aria-pressed="${S.months === m}" data-act="months" data-m="${m}">${t.choose.months[m]}</button>`).join('')}</fieldset>
       <p class="error" id="err" role="alert"></p>
-      <div class="row"><button class="go"><span>Seal the letter</span></button><button type="button" class="plain" data-act="toroads">Not ready yet</button></div></div></form>`,
+      <div class="row"><button class="go"><span>${t.choose.seal}</span></button><button type="button" class="plain" data-act="toroads">${t.choose.notReady}</button></div></div></form>`,
 
   letter: () => {
-    const l = letters.find(x => x.id === S.id), took = l.chose === null ? '' : `You took “${esc([l.a, l.b][l.chose])}”. `;
-    if (!M.canOpen(l, today())) return `<div class="page">${envelope(l.chose ?? 0, justSealed ? 'big sealing' : 'big closed')}<div class="ground mid"><h1 tabindex="-1">Your letter is sealed until ${niceDate(l.openAt)}</h1>
-      <p class="lead">${took}Your letter is stored in this browser, and some browsers clear old data. ${framed ? 'Copy its text and keep it somewhere safe.' : 'Keep its link somewhere safe, and it will open on any device.'}</p>
-      <div class="row">${framed ? '<button class="go" data-act="copytext"><span>Copy the letter</span></button>' : '<button class="go" data-act="copylink"><span>Copy the letter’s link</span></button><button class="plain" data-act="calendar">Add a calendar reminder</button>'}<button class="plain" data-act="gohome">Done</button></div>
+    const l = letters.find(x => x.id === S.id), took = l.chose === null ? '' : `${esc(t.letter.took([l.a, l.b][l.chose]))} `;
+    if (!M.canOpen(l, today())) return `<div class="page">${envelope(l.chose ?? 0, justSealed ? 'big sealing' : 'big closed')}<div class="ground mid"><h1 tabindex="-1">${t.letter.sealed(niceDate(l.openAt))}</h1>
+      <p class="lead">${took}${t.letter.stored} ${framed ? t.letter.keepText : t.letter.keepLink}</p>
+      <div class="row">${framed ? `<button class="go" data-act="copytext"><span>${t.letter.copyText}</span></button>` : `<button class="go" data-act="copylink"><span>${t.letter.copyLink}</span></button><button class="plain" data-act="calendar">${t.letter.calendar}</button>`}<button class="plain" data-act="gohome">${t.letter.done}</button></div>
       <p class="small" id="said" role="status"></p>${removeRow()}</div></div>`;
     const o = l.outcome;
-    return `<div class="page"><div class="ground long"><h1 tabindex="-1">A letter from ${niceDate(l.sealedAt)}</h1>
+    return `<div class="page"><div class="ground long"><h1 tabindex="-1">${t.letter.from(niceDate(l.sealedAt))}</h1>
       <p class="lead">${esc(question(l))} ${took}</p>
-      <p class="paper">${l.text ? esc(l.text) : 'You didn’t write anything, but these are the roads you saw that day.'}</p>
-      <h2>How did it turn out?</h2>
-      <div class="picks">${[['better', 'Better than I expected'], ['same', 'About as I expected'], ['worse', 'Harder than I expected']].map(([k, t]) => `<button class="pick" aria-pressed="${o === k}" data-act="outcome" data-k="${k}">${t}</button>`).join('')}</div>
-      ${o ? `<p class="lead">${{ better: 'Remember this next time a road looks darker than it is.', same: 'You knew yourself well. You can trust that next time.', worse: 'You chose with what you could see that day. That’s all anyone can do.' }[o]}</p>` : ''}
-      ${roadColumns(l, false)}<div class="row"><button class="go" data-act="gohome"><span>Done</span></button></div>${removeRow()}</div></div>`;
+      <p class="paper">${l.text ? esc(l.text) : t.letter.empty}</p>
+      <h2>${t.letter.how}</h2>
+      <div class="picks">${Object.entries(t.letter.outcomes).map(([k, word]) => `<button class="pick" aria-pressed="${o === k}" data-act="outcome" data-k="${k}">${word}</button>`).join('')}</div>
+      ${o ? `<p class="lead">${t.letter.after[o]}</p>` : ''}
+      ${roadColumns(l, false)}<div class="row"><button class="go" data-act="gohome"><span>${t.letter.done}</span></button></div>${removeRow()}</div></div>`;
   },
 };
 let removing = false;
-const removeRow = () => `<div class="row bin">${removing ? '<span>Delete this letter for good?</span><button class="plain" data-act="remove">Yes, delete it</button><button class="plain" data-act="keepit">Keep it</button>' : '<button class="plain small" data-act="askremove">Delete this letter</button>'}</div>`;
+const removeRow = () => `<div class="row bin">${removing ? `<span>${t.letter.removeAsk}</span><button class="plain" data-act="remove">${t.letter.removeYes}</button><button class="plain" data-act="keepit">${t.letter.removeNo}</button>` : `<button class="plain small" data-act="askremove">${t.letter.remove}</button>`}</div>`;
 const coinArt = () => {
   const face = i => `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="51" r="48" fill="#c98a0c"/><circle cx="50" cy="48" r="47" fill="#ffd35c"/><circle cx="50" cy="48" r="39" fill="#2b1a3f"/><path d="M50 74V28" stroke="#ffd35c" stroke-width="5" stroke-linecap="round"/><path transform="${i ? '' : 'translate(100) scale(-1 1)'}" fill="${SIDES[i]}" d="M33 36h34l11 10-11 10H33z"/></svg>`;
   return `<span class="coin" id="coin">${S.coin ? face(1) + face(0) : face(0) + face(1)}</span>`;
 };
-const helpPage = () => `<div class="page"><div class="ground mid"><h1 tabindex="-1">This isn’t one for a coin</h1>
-  <p class="lead">If you’re thinking about ending your life or hurting yourself, please talk to a person now. In Sri Lanka, call 1926, the National Mental Health Helpline. Anywhere else, <a href="https://findahelpline.com">findahelpline.com</a> lists free lines by country. If you’re in danger right now, call your emergency number.</p>
-  <div class="row"><button class="go" data-act="gohome"><span>Back to the start</span></button></div></div></div>`;
+const helpPage = () => `<div class="page"><div class="ground mid"><h1 tabindex="-1">${t.help.title}</h1>
+  <p class="lead">${t.help.text('<a href="https://findahelpline.com">findahelpline.com</a>')}</p>
+  <div class="row"><button class="go" data-act="gohome"><span>${t.help.home}</span></button></div></div></div>`;
 
 // ---------------------------------------------------------------- the picture behind it all
 const DEMO = [
@@ -187,7 +190,7 @@ function targets() {
 }
 const signNames = () => {
   if (S.screen === 'letter') { const l = letters.find(x => x.id === S.id); return [l.a, l.b]; }
-  return [S.a.trim() || 'Stay here', S.b.trim() || 'Move abroad'];
+  return [S.a.trim() || t.signs[0], S.b.trim() || t.signs[1]];
 };
 function lightHere(p) {
   // Plain daylight until the traveller reaches 10 days, then the light of each stop in turn.
@@ -213,11 +216,11 @@ function leanAim() {
 const near = (a, b, dt, rate) => { const n = a + (b - a) * (1 - Math.exp(-dt * rate)); return Math.abs(n - b) < 0.0015 ? b : n; };
 
 const spring = (x, v, to, dt, k, c) => { v += ((to - x) * k - v * c) * dt; return [x + v * dt, v]; };
-function frame(t) {
+function frame(ms) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.12, (t - last) / 1000 || 0), quick = calm.matches;
-  if (!W || scrollY > H) { last = t; return; }
-  last = t;
+  const dt = Math.min(0.12, (ms - last) / 1000 || 0), quick = calm.matches;
+  if (!W || scrollY > H) { last = ms; return; }
+  last = ms;
   const goal = targets().map(flat), rate = live !== null ? 12 : 3.6;
   now.shapes ??= goal;
   let moving = stale;
@@ -225,7 +228,7 @@ function frame(t) {
   now.shapes = now.shapes.map((p, r) => p.map((v, k) => { const n = quick ? goal[r][k] : near(v, goal[r][k], dt, rate); if (n !== v) moving = true; return n; }));
   if (!now.floor) now.floor = floorAim();
   ease('floor', floorAim(), 7); ease('split', leanAim(), 5); ease('grow', 1, 1.7);
-  const feel = isWalk() && FEEL.includes(M.STOPS[S.i].id), atStop = Math.abs(now.x - stopX(S.i)) < 60;
+  const feel = isWalk() && FEEL.includes(M.STOPS[S.i]), atStop = Math.abs(now.x - stopX(S.i)) < 60;
   ease('grab', feel && atStop && !help ? 1 : 0, 5);
   if (!quick) {
     touch.time += dt; touch.gust *= Math.exp(-dt * 2.2);
@@ -248,7 +251,7 @@ function frame(t) {
   let at;
   if (isWalk() && !help) {
     const p = shaped(now.shapes[S.r]); now.light = lightHere(p);
-    at = drawWalk(g, W, H, now.floor, p, { x: now.x, light: now.light, time: touch.time, moving: Math.abs(step) > 0.4 && !quick, color: SIDES[S.r], signs: M.STOPS.map(s => s.sign), grab: now.grab, hop: now.hop });
+    at = drawWalk(g, W, H, now.floor, p, { x: now.x, light: now.light, time: touch.time, moving: Math.abs(step) > 0.4 && !quick, color: SIDES[S.r], signs: M.STOPS.map((_, i) => words(i).sign), grab: now.grab, hop: now.hop });
   } else {
     const aim = leanAim(); if (Math.abs(aim - 0.5) > 0.02) now.face = aim < 0.5 ? 1 : -1;
     at = drawFork(g, W, H, now.floor, now.shapes.map(shaped), S.screen === 'home' || help || view.querySelector('.big') ? null : signNames(), { stand: middle(), dpr, split: now.split, grow: now.grow, face: now.face, hop: now.hop, swing: now.swing });
@@ -273,7 +276,10 @@ function render({ focus = true, top: toTop = true, dir = 0 } = {}) {
   document.body.dataset.screen = help ? 'help' : S.screen;
   document.title = isWalk() ? `${names()[S.r]} · Fork` : 'Fork';
   const [a, b] = signNames();
-  canvas.setAttribute('aria-label', isWalk() ? `A traveller and a dog walking the road “${names()[S.r]}”` : `A road that splits in two: “${a}” to the left and “${b}” to the right`);
+  canvas.setAttribute('aria-label', isWalk() ? t.picture.walking(names()[S.r]) : t.picture.fork(a, b));
+  document.documentElement.lang = t.code; pet.setAttribute('aria-label', t.dog.pet); $('#home').setAttribute('aria-label', t.picture.home);
+  $('#langs').hidden = S.screen !== 'home' && !help; $('#langs').setAttribute('aria-label', t.picture.languages);
+  for (const b of $('#langs').children) b.setAttribute('aria-pressed', b.lang === t.code);
   if (toTop) scrollTo(0, 0);
   if (focus) $('h1')?.focus({ preventScroll: true });
   stale = true; keep();
@@ -289,15 +295,15 @@ function go(screen, change = {}) {
 // ---------------------------------------------------------------- the slider and the sun, which are one control
 const answer = () => S.roads[S.r][S.i];
 function showDial(value) {
-  const st = M.STOPS[S.i], a = answer(), v = value ?? (a?.v ?? 2), box = $('#dialbox'), dial = $('#dial'), fog = a?.v === null, blank = !a && value === undefined;
+  const kind = M.STOPS[S.i], st = words(S.i), a = answer(), v = value ?? (a?.v ?? 2), box = $('#dialbox'), dial = $('#dial'), fog = a?.v === null, blank = !a && value === undefined;
   if (!box) return;
-  box.style.setProperty('--p', v / 4); box.style.setProperty('--tilt', st.id === 'back' && !blank && !fog ? `${-v * 0.9}deg` : '0deg');
+  box.style.setProperty('--p', v / 4); box.style.setProperty('--tilt', kind === 'back' && !blank && !fog ? `${-v * 0.9}deg` : '0deg');
   box.className = `dial ${blank ? 'blank' : ''} ${fog && value === undefined ? 'fogged' : ''}`;
-  $('.knob').innerHTML = knob(st.id, v);
-  const word = blank ? '' : fog && value === undefined ? 'Fog' : st.levels[Math.round(v)], out = $('#level');
+  $('.knob').innerHTML = knob(kind, v);
+  const word = blank ? '' : fog && value === undefined ? t.fog : st.levels[Math.round(v)], out = $('#level');
   if (out.textContent !== word) { out.textContent = word; if (word && !calm.matches) out.animate([{ transform: 'translateY(.25em) scale(.9)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3,1.9,.5,1)' }); }
   if (value === undefined) dial.value = v * 25;
-  dial.setAttribute('aria-valuetext', word || 'Not answered yet');
+  dial.setAttribute('aria-valuetext', word || t.unanswered);
   view.querySelectorAll('.ticks button').forEach((b, k) => b.classList.toggle('on', !blank && word === st.levels[k]));
   $('#fog').setAttribute('aria-pressed', fog && value === undefined); $('#next').disabled = blank && !a;
 }
@@ -311,7 +317,7 @@ const saveNote = () => { const a = S.roads[S.r][S.i], n = $('#note'); if (a && n
 const ACTS = {
   tick: d => setAnswer(+d.v),
   fog: () => (answer()?.v === null ? (S.roads[S.r][S.i] = undefined, showDial(), keep()) : setAnswer(null)),
-  example: d => { const [q, a, b] = EXAMPLES[d.i]; Object.assign(S, { q, a, b }); $('#a').value = a; $('#b').value = b; $('#err').textContent = ''; stale = true; keep(); nudge(0); nudge(1); },
+  example: d => { const { q, a, b } = t.examples[d.i]; Object.assign(S, { q, a, b }); $('#a').value = a; $('#b').value = b; $('#err').textContent = ''; stale = true; keep(); nudge(0); nudge(1); },
   back: () => {
     if (S.screen === 'between') return go('walk', { r: 0, i: 5 });
     saveNote();
@@ -341,23 +347,25 @@ const ACTS = {
   keepit: () => { removing = false; render({ focus: false, top: false }); view.querySelector('[data-act=askremove]').focus(); },
   remove: () => { const id = S.id; go('home', { id: null }); letters = letters.filter(l => l.id !== id); saveLetters(); render(); },
   gohome: () => { help = false; go('home', S.screen === 'letter' ? { id: null } : {}); },
-  copylink: () => copy(letterLink(current()), 'Link copied. Anyone who has it can read the letter, so keep it to yourself.'),
-  copytext: () => { const l = current(); copy(`${question(l)}\nI took: ${l.chose === null ? '' : [l.a, l.b][l.chose]}\nWritten ${niceDate(l.sealedAt)}, to open on ${niceDate(l.openAt)}\n\n${l.text}`, 'Letter copied. Paste it somewhere safe.'); },
+  copylink: () => copy(letterLink(current()), t.letter.linkCopied),
+  copytext: () => { const l = current(); copy([question(l), l.chose === null ? '' : t.letter.took([l.a, l.b][l.chose]), t.letter.asText(niceDate(l.sealedAt), niceDate(l.openAt)), '', l.text].join('\n'), t.letter.textCopied); },
   calendar: () => {
-    const l = current(), url = URL.createObjectURL(new Blob([M.calendarFile(l, letterLink(l))], { type: 'text/calendar' }));
+    const l = current(), url = URL.createObjectURL(new Blob([M.calendarFile(l, letterLink(l), t.letter.calendarTitle)], { type: 'text/calendar' }));
     Object.assign(document.createElement('a'), { href: url, download: 'fork-letter.ics' }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000); $('#said').textContent = 'Open the downloaded file to add the reminder. It holds the letter’s link.';
+    setTimeout(() => URL.revokeObjectURL(url), 5000); $('#said').textContent = t.letter.calendarDone;
   },
 };
 const current = () => letters.find(l => l.id === S.id);
 const letterLink = l => `${location.href.split('#')[0]}#letter-${M.pack(l)}`;
 const pressed = (act, on) => view.querySelectorAll(`[data-act=${act}]`).forEach(b => b.setAttribute('aria-pressed', on(b)));
 async function copy(text, ok) {
-  try { await navigator.clipboard.writeText(text); $('#said').textContent = ok; } catch { $('#said').textContent = 'Your browser blocked copying. Try again after tapping the page.'; }
+  try { await navigator.clipboard.writeText(text); $('#said').textContent = ok; } catch { $('#said').textContent = t.letter.copyBlocked; }
 }
 
 document.addEventListener('click', e => {
   if (e.target.closest('#home')) { if (isWalk()) saveNote(); return ACTS.gohome(); }
+  const l = e.target.closest('#langs button');
+  if (l) { t = LANGS[l.lang]; store.set('fork.lang', t.code); render({ focus: false, top: false }); return; }
   const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACTS[b.dataset.act](b.dataset);
 });
 view.addEventListener('input', e => {
@@ -372,7 +380,7 @@ view.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'start') {
     S.a = S.a.trim(); S.b = S.b.trim();
-    if (!S.a || !S.b) { $('#err').textContent = 'Give both roads a name first.'; shake(S.a ? 'right' : 'left'); return $(S.a ? '#b' : '#a').focus(); }
+    if (!S.a || !S.b) { $('#err').textContent = t.errors.names; shake(S.a ? 'right' : 'left'); return $(S.a ? '#b' : '#a').focus(); }
     if (M.needsPerson(`${S.a} . ${S.b}`)) { help = true; return render(); }
     const same = store.get('fork.walked'), key = `${S.a}\n${S.b}`;
     if (same !== key) { S.roads = [[], []]; Object.assign(S, { coin: null, felt: null, chose: null, text: '' }); store.set('fork.walked', key); }
@@ -388,13 +396,13 @@ view.addEventListener('submit', e => {
     go(S.r ? 'roads' : 'between');
   }
   if (e.target.id === 'seal') {
-    if (S.chose === null) { $('#err').textContent = 'Pick the road you’re taking first.'; return view.querySelector('[data-act=pick]').focus(); }
+    if (S.chose === null) { $('#err').textContent = t.errors.pick; return view.querySelector('[data-act=pick]').focus(); }
     if (M.needsPerson(S.text)) { help = true; return render(); }
     const sealedAt = today(), id = `${sealedAt}-${Math.random().toString(36).slice(2, 8)}`;
     letters.unshift(M.cleanLetter({ ...S, id, sealedAt, openAt: M.addMonths(sealedAt, S.months), outcome: null }));
     const saved = saveLetters();
     S = { ...fresh(), id }; justSealed = true; go('letter');
-    if (!saved) $('#said').textContent = 'This browser wouldn’t save the letter, so copy it now.';
+    if (!saved) $('#said').textContent = t.letter.notSaved;
   }
 });
 view.addEventListener('change', e => { if (e.target.id === 'dial') settle(); });
@@ -426,7 +434,7 @@ document.documentElement.addEventListener('pointerleave', () => { Object.assign(
 
 pet.addEventListener('click', () => {
   if (!now.hop) now.hopV = 3.4;
-  const s = document.createElement('span'); s.className = 'woof'; s.textContent = 'Woof'; pet.append(s); setTimeout(() => s.remove(), 900);
+  const s = document.createElement('span'); s.className = 'woof'; s.textContent = t.dog.says; pet.append(s); setTimeout(() => s.remove(), 900);
 });
 sunGrip.addEventListener('pointerdown', e => {
   e.preventDefault(); sunGrip.setPointerCapture(e.pointerId); sunGrip.classList.add('held');
@@ -442,7 +450,8 @@ view.addEventListener('pointerdown', e => { flickY = e.target.closest('#toss') ?
 addEventListener('pointerup', e => { if (flickY !== null && flickY - e.clientY > 24) ACTS.flip(); flickY = null; });
 
 addEventListener('resize', measure);
-document.fonts?.load('700 18px "Stick No Bills"').then(() => { stale = true; });
+// The picture draws its own lettering, so it redraws whenever a typeface arrives. Each arrives only when its letters are on the page.
+document.fonts?.addEventListener?.('loadingdone', () => { stale = true; });
 
 function openLink() {
   const l = location.hash.startsWith('#letter-') && M.unpack(location.hash.slice(8));

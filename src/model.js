@@ -1,22 +1,10 @@
 // The rules of Fork: what is asked, and how answers become a landscape.
-// Nothing here touches the page, so all of it can be tested in Node.
+// Nothing here touches the page, so all of it can be tested in Node. The words themselves are in src/lang.
 
-export const STOPS = [
-  { id: 'gain', sign: 'Gains', ask: 'What does this road give you?', scale: 'How much does that matter to you?',
-    hint: 'New friends, more money, quiet mornings', levels: ['Hardly', 'A bit', 'Quite a bit', 'A lot', 'Hugely'], land: 'The more it matters, the more trees grow.', row: 'It gives you' },
-  { id: 'cost', sign: 'Costs', ask: 'What do you leave behind?', scale: 'How heavy is that?',
-    hint: 'Being near family, a steady routine', levels: ['Hardly', 'A bit', 'Quite a bit', 'A lot', 'Hugely'], land: 'The heavier it is, the more rocks lie along the road.', row: 'You leave behind' },
-  { id: 'back', sign: 'Way back', ask: 'If it goes wrong, can you turn back?', scale: 'Turning back would be',
-    hint: 'What would it take?', levels: ['Easy', 'Doable', 'Tricky', 'Hard', 'Never'], land: 'The harder it is to undo, the steeper the road.', row: 'Turning back' },
-  { id: 'days', sign: '10 days', ask: 'You are ten days down this road.', scale: 'How does it feel?',
-    hint: 'What does an ordinary day look like?', levels: ['Awful', 'Hard', 'Okay', 'Good', 'Great'], land: 'Drag the sun in the sky, or use the slider.', row: 'In 10 days' },
-  { id: 'months', sign: '10 months', ask: 'Ten months have gone by.', scale: 'How does it feel now?',
-    hint: 'What has changed?', levels: ['Awful', 'Hard', 'Okay', 'Good', 'Great'], land: 'Drag the sun in the sky, or use the slider.', row: 'In 10 months' },
-  { id: 'years', sign: '10 years', ask: 'You look back from ten years on.', scale: 'How do you feel about it?',
-    hint: 'What are you glad about? What do you miss?', levels: ['Awful', 'Hard', 'Okay', 'Good', 'Great'], land: 'Drag the sun in the sky, or use the slider.', row: 'In 10 years' },
-];
+/** What each road is asked, in walking order. */
+export const STOPS = ['gain', 'cost', 'back', 'days', 'months', 'years'];
 
-const at = (road, id) => road?.[STOPS.findIndex(s => s.id === id)];
+const at = (road, id) => road?.[STOPS.indexOf(id)];
 /** An answer is { v: 0..4, note } or, for "I don't know yet", { v: null, note }. */
 export const isFog = a => !!a && a.v === null;
 export const isKnown = a => !!a && a.v !== null;
@@ -39,36 +27,33 @@ export function shapeOf(road) {
 export const fogStops = road => STOPS.map((_, i) => i).filter(i => isFog(road?.[i]));
 export const isWalked = road => STOPS.every((_, i) => !!road?.[i]);
 
-/** One plain sentence about a road. It describes and never recommends. */
-export function describe(road) {
+/** Which sentence in `paths` fits how a road feels over time. */
+export function pathOf(road) {
   const [d, m, y] = ['days', 'months', 'years'].map(id => { const a = at(road, id); return isKnown(a) ? a.v : null; });
-  const lost = [d, m, y].filter(v => v === null).length;
-  let s;
-  if (lost >= 2) s = 'Mostly fog. You can’t see yet how this one feels';
-  else if (y === null) s = 'The far end is hidden in fog';
-  else if (d === null) s = 'The first stretch is hidden in fog';
-  else if (m === null) s = 'The middle is hidden in fog';
-  else if (y > d) s = d > 1 ? 'It gets brighter as it goes' : y > 2 ? 'Hard at the start, bright later' : 'Hard at the start, then it eases';
-  else if (y < d) s = d < 3 ? 'It gets darker as it goes' : y < 2 ? 'Bright at first, then it darkens' : 'Bright at first, then it levels off';
-  else if (m < d) s = 'It dips in the middle, then comes back';
-  else if (m > d) s = 'The best part is in the middle';
-  else s = d > 2 ? 'Bright the whole way' : d < 2 ? 'Dark the whole way' : 'Level and grey the whole way';
-  const back = at(road, 'back');
-  if (isKnown(back) && back.v >= 3) s += '. It’s steep, so turning back is hard';
-  else if (isKnown(back) && back.v <= 1) s += '. It’s gentle, so you could turn back';
-  return s + '.';
+  if ([d, m, y].filter(v => v === null).length >= 2) return 'fogMost';
+  if (y === null) return 'fogEnd';
+  if (d === null) return 'fogStart';
+  if (m === null) return 'fogMiddle';
+  if (y > d) return d > 1 ? 'brighter' : y > 2 ? 'hardThenBright' : 'hardThenEases';
+  if (y < d) return d < 3 ? 'darker' : y < 2 ? 'brightThenDark' : 'brightThenLevel';
+  if (m < d) return 'dips';
+  if (m > d) return 'peaks';
+  return d > 2 ? 'bright' : d < 2 ? 'dark' : 'level';
+}
+/** A road in plain words. It describes and never recommends. */
+export function describe(road, t) {
+  const back = at(road, 'back'), slope = !isKnown(back) ? '' : back.v >= 3 ? t.slopes.steep : back.v <= 1 ? t.slopes.gentle : '';
+  return [t.paths[pathOf(road)], slope].filter(Boolean).join(' ');
 }
 
 /** A fair flip: 0 or 1. */
 export const flip = (random = () => crypto.getRandomValues(new Uint8Array(1))[0]) => random() & 1;
 
 /** What the first reaction to the coin may be saying. */
-export function reading(felt, coin, names, fogCount = 0) {
-  if (felt === 'relief') return `The coin said “${names[coin]}” and you were relieved. Part of you may have been hoping for it.`;
-  if (felt === 'sink') return `The coin said “${names[coin]}” and your heart sank. Part of you may want “${names[1 - coin]}”.`;
-  return fogCount
-    ? 'You felt nothing much. There’s still fog on your roads, so you may need to find something out before you choose.'
-    : 'You felt nothing much. Maybe both roads are fine, and picking one matters more than which.';
+export function reading(felt, coin, names, fogCount, t) {
+  if (felt === 'relief') return t.coin.relief(names[coin]);
+  if (felt === 'sink') return t.coin.sink(names[coin], names[1 - coin]);
+  return fogCount ? t.coin.noneInFog : t.coin.none;
 }
 
 // Dates are plain local YYYY-MM-DD strings, so they compare as text and never shift with the time zone.
@@ -80,9 +65,14 @@ export function addMonths(day, n) {
 }
 export const canOpen = (letter, today) => today >= letter.openAt;
 
-/** Some things should never be put to a coin. */
-export const needsPerson = text =>
-  /\b(suicid\w*|kill(ing)? (my|him|her|them)sel(f|ves)|end(ing)? (my|it) (own )?(life|all)|want to die|(live or die|die or live)|self.?harm\w*|hurt(ing)? myself)\b/i.test(text);
+/** Some things should never be put to a coin. English, Tamil and Sinhala, and the last two as typed in English letters. */
+const CRISIS = [
+  /\b(suicid\w*|kill(ing)? (my|him|her|them)sel(f|ves)|end(ing)? (my|it) (own )?(life|all)|want to die|(live or die|die or live)|self.?harm\w*|hurt(ing)? myself)\b/i,
+  /தற்கொலை|உயிரை\s*(மாய்|விட|முடி|போக்)|உயிரோட(ு)?\s*இருக்க\s*(வேண்டா|விருப்பமில்லை|பிடிக்க)|(சாக|செத்து\S*)\s*(வேண்டும்|வேணும்|போறேன்|போகிறேன்|ஆசை)|சாகணும்|சாகலாம்|செத்திடலாம்|என்னைக்\s*காயப்படுத்த/,
+  /සිය\s?දිවි|දිවි\s*(නසා|තොර)|ජීවිතේ?ය?\s*(නැති\s*කර|නසා|ඉවර\s*කර)|මැරෙන්න|මැරිලා\s*යන්න|මට\s*රිදව/,
+  /\b(thar?kolai|tharkolai|saaganum|saga ?poren|siya ?divi|merenna|marenna|mærenna)\b/i,
+];
+export const needsPerson = words => CRISIS.some(c => c.test(words.normalize('NFC')));
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const oneOf = (v, list, other = null) => (list.includes(v) ? v : other);
@@ -125,7 +115,7 @@ export function unpack(s) {
 }
 
 /** An all-day calendar reminder. Long lines are folded at 75 bytes, as the format requires. */
-export function calendarFile(letter, link, now = new Date()) {
+export function calendarFile(letter, link, title, now = new Date()) {
   const fold = line => {
     const out = []; let cur = '', size = 0;
     for (const ch of line) {
@@ -138,5 +128,5 @@ export function calendarFile(letter, link, now = new Date()) {
   const day = letter.openAt.replace(/-/g, '');
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fork//EN', 'BEGIN:VEVENT', `UID:${letter.id}@fork`,
     `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${day}`,
-    'SUMMARY:Open your letter from Fork', `DESCRIPTION:${link}`, `URL:${link}`, 'END:VEVENT', 'END:VCALENDAR', ''].map(fold).join('\r\n');
+    `SUMMARY:${title}`, `DESCRIPTION:${link}`, `URL:${link}`, 'END:VEVENT', 'END:VCALENDAR', ''].map(fold).join('\r\n');
 }

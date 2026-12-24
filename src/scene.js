@@ -3,7 +3,7 @@
 
 export const PLUM = '#2b1a3f', CORAL = '#ff5a3c', MARIGOLD = '#ffb81c';
 export const SIDES = [CORAL, MARIGOLD];
-const SIGN = '"Stick No Bills", Overpass, "Noto Sans Sinhala", "Noto Sans Tamil", system-ui, sans-serif';
+const SIGN = '"Stick No Bills", "Anek Tamil", Overpass, system-ui, sans-serif';
 
 // What the pointer is doing to the land. The page eases these; the drawing only reads them.
 export const touch = { x: 0, y: 0, on: 0, gust: 0, time: 0 };
@@ -221,7 +221,7 @@ export function drawFork(g, W, H, floor, shapes, names, { dpr = 1, split = 0.5, 
     const fs = clamp(W * 0.026, 18, 30), h = fs * 1.6, max = W * 0.4, y = foot - 118 * u - h;
     g.fillStyle = 'rgba(30,18,50,.3)'; g.beginPath(); g.ellipse(W / 2 - 12, foot, 24, 4, 0, 0, 7); g.fill();
     g.fillStyle = '#4a3560'; g.fillRect(W / 2 - 5, y - h * 1.4, 10, foot - y + h * 1.4); g.fillStyle = '#7a6296'; g.fillRect(W / 2 + 1, y - h * 1.4, 4, foot - y + h * 1.4);
-    g.font = `700 ${fs}px ${SIGN}`;
+    g.font = `condensed 700 ${fs}px ${SIGN}`;
     names.forEach((n, i) => {
       const dir = i ? 1 : -1, t = fitText(g, n, max - h * 1.2), w = Math.max(h * 2.6, g.measureText(t).width + h * 1.3), sy = y - (i ? 0 : h * 1.18);
       g.save(); g.translate(W / 2, sy + h / 2); g.rotate(swing[i] * dir); g.translate(-W / 2, -sy - h / 2);
@@ -324,7 +324,7 @@ export function drawWalk(g, W, H, floor, p, v) {
   v.signs.forEach((text, i) => {
     const x = sx(stopX(i) + 64), y = sy(stopX(i) + 64) - 12 * u;
     if (x < -120 || x > W + 120) return;
-    g.font = `700 ${21 * u}px ${SIGN}`; const w = g.measureText(text).width + 26 * u, h = 32 * u;
+    g.font = `condensed 700 ${21 * u}px ${SIGN}`; const w = g.measureText(text).width + 26 * u, h = 32 * u;
     g.fillStyle = '#4a3560'; g.fillRect(x - 3 * u, y - 82 * u, 6 * u, 82 * u);
     g.fillStyle = 'rgba(30,18,50,.35)'; g.beginPath(); g.roundRect(x - w / 2 + 3, y - 97 * u + 3, w, h, 5 * u); g.fill();
     g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - w / 2, y - 97 * u, w, h, 5 * u); g.fill();

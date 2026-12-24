@@ -1,0 +1,87 @@
+const much = ['Hardly', 'A bit', 'Quite a bit', 'A lot', 'Hugely'], feel = ['Awful', 'Hard', 'Okay', 'Good', 'Great'];
+const sun = 'Drag the sun in the sky, or use the slider.';
+export default {
+  code: 'en', name: 'English',
+  date: (y, m, d) => new Date(y, m, d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }),
+  signs: ['Stay here', 'Move abroad'],
+  road: ['One road', 'The other road'],
+  title: 'Walk both roads before you choose one',
+  intro: 'Write your two options on the signs. Your answers become the land you walk through.',
+  start: 'Start walking',
+  orTry: 'Or try',
+  examples: [
+    { label: 'a new job', q: 'Should I change jobs?', a: 'Stay in this job', b: 'Take the new one' },
+    { label: 'moving away', q: 'Where should I live?', a: 'Stay close to home', b: 'Move abroad' },
+    { label: 'after school', q: 'What comes after school?', a: 'Go to university', b: 'Start working' },
+  ],
+  privacy: 'Fork never tells you what to do, and what you write stays in this browser.',
+  question: (a, b) => `${a} or ${b}?`,
+
+  stops: {
+    gain: { sign: 'Gains', ask: 'What does this road give you?', scale: 'How much does that matter to you?', land: 'The more it matters, the more trees grow.', hint: 'New friends, more money, quiet mornings', levels: much, row: 'It gives you', amount: l => `Matters ${l.toLowerCase()}.` },
+    cost: { sign: 'Costs', ask: 'What do you leave behind?', scale: 'How heavy is that?', land: 'The heavier it is, the more rocks lie along the road.', hint: 'Being near family, a steady routine', levels: much, row: 'You leave behind', amount: l => `Weighs ${l.toLowerCase()}.` },
+    back: { sign: 'Way back', ask: 'If it goes wrong, can you turn back?', scale: 'Turning back would be', land: 'The harder it is to undo, the steeper the road.', hint: 'What would it take?', levels: ['Easy', 'Doable', 'Tricky', 'Hard', 'Never'], row: 'Turning back' },
+    days: { sign: '10 days', ask: 'You are ten days down this road.', scale: 'How does it feel?', land: sun, hint: 'What does an ordinary day look like?', levels: feel, row: 'In 10 days' },
+    months: { sign: '10 months', ask: 'Ten months have gone by.', scale: 'How does it feel now?', land: sun, hint: 'What has changed?', levels: feel, row: 'In 10 months' },
+    years: { sign: '10 years', ask: 'You look back from ten years on.', scale: 'How do you feel about it?', land: sun, hint: 'What are you glad about? What do you miss?', levels: feel, row: 'In 10 years' },
+  },
+  unsure: 'I don’t know yet', fog: 'Fog', unanswered: 'Not answered yet',
+  noteLabel: 'In a few words, if you like',
+  next: 'Keep walking', end: 'Reach the end', toBoth: 'Back to both roads', stepBack: 'Go back a step',
+
+  between: { title: 'You’re back where the road splits', walked: a => `You’ve walked “${a}”.`, now: 'Now walk the other road as if you had already chosen it.', go: b => `Walk “${b}”` },
+  roads: {
+    title: 'Here are both your roads',
+    fog: n => (n === 1 ? 'One part is still in fog. That’s the thing worth finding out.' : `${n} parts are still in fog. Those are the things worth finding out.`),
+    clear: 'There’s no fog left. You can see both roads clearly.',
+    noNote: 'You didn’t write it down.', clearFog: 'Clear this fog', inFog: 'In fog',
+    coin: 'Test it with a coin', skip: 'Skip the coin', again: 'Walk them again',
+  },
+  // What a road looks like from above. Each describes, and none recommends.
+  paths: {
+    fogMost: 'Mostly fog. You can’t see yet how this one feels.', fogEnd: 'The far end is hidden in fog.', fogStart: 'The first stretch is hidden in fog.', fogMiddle: 'The middle is hidden in fog.',
+    brighter: 'It gets brighter as it goes.', hardThenBright: 'Hard at the start, bright later.', hardThenEases: 'Hard at the start, then it eases.',
+    darker: 'It gets darker as it goes.', brightThenDark: 'Bright at first, then it darkens.', brightThenLevel: 'Bright at first, then it levels off.',
+    dips: 'It dips in the middle, then comes back.', peaks: 'The best part is in the middle.',
+    bright: 'Bright the whole way.', dark: 'Dark the whole way.', level: 'Level and grey the whole way.',
+  },
+  slopes: { steep: 'It’s steep, so turning back is hard.', gentle: 'It’s gentle, so you could turn back.' },
+
+  coin: {
+    title: 'Let the coin choose for a second', intro: 'You don’t have to obey it. Just notice what you feel the moment it lands. You get one flip.',
+    flip: 'Flip the coin', says: n => `The coin says “${n}”`, ask: 'What did you feel first?', choose: 'Choose my road',
+    felt: { relief: 'Relieved', sink: 'My heart sank', none: 'Nothing much' },
+    relief: got => `The coin said “${got}” and you were relieved. Part of you may have been hoping for it.`,
+    sink: (got, other) => `The coin said “${got}” and your heart sank. Part of you may want “${other}”.`,
+    noneInFog: 'You felt nothing much. There’s still fog on your roads, so you may need to find something out before you choose.',
+    none: 'You felt nothing much. Maybe both roads are fine, and picking one matters more than which.',
+  },
+  choose: {
+    title: 'Which road are you taking?', letter: 'A letter to the you who has walked it', hint: 'I chose this because… I’m worried about… I hope that by now…',
+    when: 'Open it in', months: { 1: '1 month', 6: '6 months', 12: '1 year' }, seal: 'Seal the letter', notReady: 'Not ready yet',
+  },
+  letter: {
+    yours: 'Your letters', ready: 'Ready to open', until: d => `Sealed until ${d}`,
+    sealed: d => `Your letter is sealed until ${d}`, took: n => `You took “${n}”.`,
+    stored: 'Your letter is stored in this browser, and some browsers clear old data.',
+    keepLink: 'Keep its link somewhere safe, and it will open on any device.', keepText: 'Copy its text and keep it somewhere safe.',
+    copyLink: 'Copy the letter’s link', copyText: 'Copy the letter', calendar: 'Add a calendar reminder', done: 'Done',
+    from: d => `A letter from ${d}`, empty: 'You didn’t write anything, but these are the roads you saw that day.',
+    how: 'How did it turn out?', outcomes: { better: 'Better than I expected', same: 'About as I expected', worse: 'Harder than I expected' },
+    after: { better: 'Remember this next time a road looks darker than it is.', same: 'You knew yourself well. You can trust that next time.', worse: 'You chose with what you could see that day. That’s all anyone can do.' },
+    remove: 'Delete this letter', removeAsk: 'Delete this letter for good?', removeYes: 'Yes, delete it', removeNo: 'Keep it',
+    asText: (written, open) => `Written ${written}, to open on ${open}`,
+    linkCopied: 'Link copied. Anyone who has it can read the letter, so keep it to yourself.', textCopied: 'Letter copied. Paste it somewhere safe.',
+    copyBlocked: 'Your browser blocked copying. Try again after tapping the page.',
+    calendarDone: 'Open the downloaded file to add the reminder. It holds the letter’s link.', calendarTitle: 'Open your letter from Fork',
+    notSaved: 'This browser wouldn’t save the letter, so copy it now.',
+  },
+  errors: { names: 'Give both roads a name first.', pick: 'Pick the road you’re taking first.' },
+  help: {
+    title: 'This isn’t one for a coin',
+    text: link => `If you’re thinking about ending your life or hurting yourself, please talk to a person now. In Sri Lanka, call 1926, the National Mental Health Helpline. Anywhere else, ${link} lists free lines by country. If you’re in danger right now, call your emergency number.`,
+    home: 'Back to the start',
+  },
+  dog: { pet: 'Pet the dog', says: 'Woof' },
+  picture: { walking: n => `A traveller and a dog walking the road “${n}”`, fork: (a, b) => `A road that splits in two: “${a}” to the left and “${b}” to the right`, home: 'Fork, start page', languages: 'Language' },
+};

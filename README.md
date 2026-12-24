@@ -4,7 +4,7 @@
 
 ### [Try it: thivaavipul.github.io/fork](https://thivaavipul.github.io/fork/)
 
-Fork is an interactive way to think through a decision. Write two options on a signpost and each becomes a road. As you walk it, your answers change the land around you. It never tells you what to do; it helps you notice what you already think.
+Fork is an interactive way to think through a decision. Write two options on a signpost and each becomes a road. As you walk it, your answers change the land around you. It never tells you what to do; it helps you notice what you already think. In English, සිංහල and தமிழ்.
 
 [![A road splitting in two: one side dull and flat, the other steep and bright](docs/start.png)](https://thivaavipul.github.io/fork/)
 
@@ -38,8 +38,13 @@ npm test    # needs Node 20 or later
 | File | What it holds |
 |---|---|
 | `src/model.js` | Questions, answers, letters and dates. No page code, fully tested |
+| `src/lang/` | Every word on the page, one file per language |
 | `src/scene.js` | Draws the landscape on a canvas |
 | `src/app.js` | Screens, saving and movement |
+
+## Languages
+
+To correct a translation, edit the text in `src/lang/si.js` or `src/lang/ta.js`. To add a language, copy `src/lang/en.js`, translate it, then add it to `LANGS` in `src/app.js`, to the switch in `index.html` and to the tests, which check that nothing is missing. Letters open in any language.
 
 ## Hosting
 
@@ -47,4 +52,4 @@ npm test    # needs Node 20 or later
 
 ## Licence
 
-Code and art: [MIT](LICENSE). Fonts, both under the SIL Open Font License: [Stick No Bills](fonts/OFL-StickNoBills.txt) by Mooniak, drawn from Sri Lankan street signs, and [Overpass](fonts/OFL-Overpass.txt).
+Code and art: [MIT](LICENSE). Fonts, all under the SIL Open Font License: [Stick No Bills](fonts/OFL-StickNoBills.txt) by Mooniak, drawn from Sri Lankan street signs, [Overpass](fonts/OFL-Overpass.txt), [Anek Tamil](fonts/OFL-AnekTamil.txt) and [Noto Sans Sinhala](fonts/OFL-NotoSansSinhala.txt).
